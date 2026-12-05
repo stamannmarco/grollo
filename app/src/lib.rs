@@ -1,0 +1,15 @@
+pub mod i18n;
+pub mod anim;
+pub mod blp;
+pub mod blte;
+pub mod casc;
+pub mod character;
+pub mod db2;
+pub mod lua;
+pub mod m2;
+pub mod snapdata;
+pub mod guide;
+pub mod tips;
+pub mod profile;
+pub mod items;
+pub mod map;

@@ -1,0 +1,41 @@
+[package]
+name = "grollo"
+version = "0.9.0"
+edition = "2024"
+description = "Begleiter-App für WoW Forever: dein Charakter in 3D, Tipps, Talentplan, Quests mit Karte, Berufe und Sitzungen"
+license = "MIT"
+readme = "../README.md"
+keywords = ["wow", "world-of-warcraft", "companion", "bevy", "egui"]
+categories = ["games"]
+build = "build.rs"
+
+[[bin]]
+name = "grollo"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+bevy = "0.20.1"
+bevy_egui = "0.43.1"
+casc-lib = "0.2.1"
+flate2 = "1.1.11"
+hex = "0.4.3"
+lz4_flex = "0.14.2"
+png = "0.18.1"
+serde_json = "1.0.154"
+texpresso = "2.0.2"
+# nur für das Fenster-Symbol (gleiche Version wie in Bevy)
+winit = { version = "0.30", default-features = false }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

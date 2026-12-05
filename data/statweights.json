@@ -1,0 +1,15 @@
+{
+  "info": "Gewichte für die Item-Bewertung beim Leveln, je Klasse (classToken). Abgeleitet aus der Prioritätsliste von Warcraft Tavern (Forever-Leveling-Guides). Die Guides nennen keine Zahlen, nur eine Reihenfolge. Daher: grobe Richtwerte, gern anpassen. Schlüssel: sp (Zauberschaden+Heilung), sp_shadow, sp_fire, int, spi, sta, str, agi, ap, crit (%), armor, wand_dps, weapon_dps.",
+  "source": "https://www.warcrafttavern.com/forever/guides/",
+  "classes": {
+    "WARLOCK": { "note": "Gebrechen: Zauberschaden/Schatten > Zauberstab-DPS (bis 30) > Willenskraft/Int > Ausdauer", "sp": 1.0, "sp_shadow": 0.9, "sp_fire": 0.3, "int": 0.45, "spi": 0.45, "sta": 0.3, "wand_dps": 1.2 },
+    "MAGE": { "note": "Feuer: Zauberschaden > Int > Mp5 > Ausdauer > Willenskraft", "sp": 1.0, "sp_fire": 0.9, "int": 0.7, "sta": 0.3, "spi": 0.25, "wand_dps": 1.0 },
+    "PRIEST": { "note": "Int/Zauberschaden > Ausdauer/Willenskraft", "sp": 1.0, "sp_shadow": 0.9, "int": 1.0, "sta": 0.5, "spi": 0.5, "wand_dps": 1.0 },
+    "WARRIOR": { "note": "Waffen-DPS > Stärke/AP > Ausdauer > Beweglichkeit > Rüstung", "weapon_dps": 3.0, "str": 1.0, "ap": 0.5, "sta": 0.6, "agi": 0.4, "armor": 0.01 },
+    "ROGUE": { "note": "Krit > Beweglichkeit > AP > Stärke > Ausdauer", "weapon_dps": 2.5, "crit": 10.0, "agi": 1.0, "ap": 0.5, "str": 0.4, "sta": 0.3 },
+    "HUNTER": { "note": "Beweglichkeit > AP > Krit > Int > Willenskraft > Ausdauer", "weapon_dps": 2.0, "agi": 1.0, "ap": 0.5, "crit": 8.0, "int": 0.3, "spi": 0.25, "sta": 0.25 },
+    "DRUID": { "note": "Gleichgewicht/früh: Zauberschaden > Int > Ausdauer/Willenskraft (Wilder Kampf: Stärke/Bew./AP)", "sp": 1.0, "int": 0.7, "sta": 0.4, "spi": 0.4 },
+    "SHAMAN": { "note": "früh: Stärke > Zauberschaden > Int > Ausdauer/Willenskraft (Method nennt Bew. > Stärke > Ausdauer > Int)", "weapon_dps": 2.0, "str": 1.0, "sp": 0.8, "int": 0.6, "sta": 0.4, "spi": 0.3 },
+    "PALADIN": { "note": "Vergeltung: Stärke/AP > Ausdauer > Zauberschaden > Int > Rüstung", "weapon_dps": 2.5, "str": 1.0, "ap": 0.5, "sta": 0.6, "sp": 0.4, "int": 0.3 }
+  }
+}

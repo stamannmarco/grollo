@@ -1,0 +1,55 @@
+GROLLO – Begleiter-App für WoW Forever
+======================================
+
+Was es ist
+  Ein Fenster neben dem Spiel: dein Charakter in 3D (aus deinen eigenen
+  Spieldaten), dazu Hinweise, Talentplan, Upgrades, Quests mit Karte,
+  Berufe und Sitzungen. Die App liest nur. Sie verändert weder Spieldateien
+  noch Addon-Daten.
+
+Einrichten
+  1. Zip irgendwo entpacken (z. B. C:\Spiele\Grollo) und grollo.exe starten.
+  2. Die App sucht den WoW-Ordner selbst. Findet sie ihn nicht, trägst du
+     ihn im Einrichtungsfenster ein.
+  3. Dort "Installieren" klicken (kopiert das Addon nach
+     _forever_\Interface\AddOns\Grollo; eine alte Vorgängerversion wird
+     dabei entfernt).
+  4. Im Spiel einloggen und einmal auf den Grollo-Button an der Minimap
+     klicken. Das speichert die Daten für die App.
+  5. In der App "Neu laden". Ab jetzt aktualisiert sie sich selbst, sobald
+     das Spiel speichert.
+
+Das Addon im Spiel
+  Minimap-Button
+    Linksklick               Daten für die App speichern (lädt die Oberfläche neu)
+    Rechtsklick              Einstellungen
+    Umschalt + Linksklick    nur aktualisieren, ohne Neuladen
+    Strg + Linksklick        Tipp-Fenster ein/aus
+  Befehle
+    /grollo                  Einstellungen
+    /grollo speichern        Daten für die App speichern
+    /grollo tipps            Tipp-Fenster ein/aus
+    /grollo minimap          Minimap-Button ein/aus
+    /grollo hilfe            Übersicht
+
+  Warum Neuladen? WoW schreibt Addon-Daten nur beim Neuladen der
+  Oberfläche oder beim Ausloggen auf die Festplatte. Erst dann sieht die
+  App den neuen Stand.
+
+Eigene Tipps
+  data\tips\*.json – Regeln mit Bedingungen (Klasse, Volk, Stufe, Zauber,
+  Gegenstand ...). Bitte nur geprüfte Infos mit Quelle eintragen.
+
+Hilfe und Updates
+  Siehe Infofenster in der App (ℹ oben rechts).
+
+----------------------------------------------------------------------
+ENGLISH (short)
+  Companion app for WoW Forever: your character in 3D plus hints, talent
+  plan, upgrades, quests with map, professions and session stats.
+  Read-only. Unzip, run grollo.exe, set the WoW folder if asked, click
+  "Installieren" (installs the Grollo addon), log in and click the Grollo
+  minimap button once, then click "Neu laden". The in-game addon is
+  English on non-German clients (/grollo). The app UI is German for now.
+
+Grollo is a fan project and not affiliated with Blizzard Entertainment.

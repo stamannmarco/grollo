@@ -1,0 +1,60 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  addon:
+    name: Addon prüfen (luacheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lua installieren
+        run: sudo apt-get update && sudo apt-get install -y lua-check lua5.1
+      - name: luacheck
+        run: cd addon && luacheck --config .luacheckrc Grollo
+      - name: Rauchtest (WoW-API-Nachbau)
+        run: |
+          cd addon
+          lua5.1 tests/run.lua Grollo deDE
+          lua5.1 tests/run.lua Grollo enUS ldb
+
+  windows:
+    name: App bauen (Windows)
+    runs-on: windows-latest
+    needs: addon
+    env:
+      GROLLO_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+      GROLLO_DONATE_URL: ${{ vars.DONATE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Bauen
+        run: cargo build --release --locked --bin grollo
+        working-directory: app
+      - name: Paket schnüren
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          ./pack.ps1 -NoBuild -Version $ver
+          "ZIP=dist/Grollo-$ver-windows.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grollo-windows
+          path: ${{ env.ZIP }}
+      - name: Release anlegen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}
+          generate_release_notes: true

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="60%">
+      <stop offset="0" stop-color="#1f2b1c"/>
+      <stop offset="0.65" stop-color="#11160f"/>
+      <stop offset="1" stop-color="#070908"/>
+    </radialGradient>
+    <radialGradient id="fel" cx="50%" cy="48%" r="50%">
+      <stop offset="0" stop-color="#6bf04a" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#3fbf2a" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#3fbf2a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe39a"/>
+      <stop offset="0.45" stop-color="#e8b04a"/>
+      <stop offset="1" stop-color="#9a641a"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe7a8"/>
+      <stop offset="0.5" stop-color="#d49a36"/>
+      <stop offset="1" stop-color="#7a4e14"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#b9a173"/>
+      <stop offset="1" stop-color="#fbf3de"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+  <circle cx="256" cy="256" r="246" fill="url(#bg)"/>
+  <circle cx="256" cy="236" r="200" fill="url(#fel)"/>
+  <circle cx="256" cy="256" r="233" fill="none" stroke="url(#ring)" stroke-width="16"/>
+  <circle cx="256" cy="256" r="215" fill="none" stroke="#e8b04a" stroke-opacity="0.35" stroke-width="2.5"/>
+  <!-- Hauer -->
+  <g filter="url(#shadow)">
+    <path d="M236 452 C196 452 150 430 128 376 C158 404 196 418 240 420 Z" fill="url(#ivory)" stroke="#3a2c14" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M276 452 C316 452 362 430 384 376 C354 404 316 418 272 420 Z" fill="url(#ivory)" stroke="#3a2c14" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <!-- G mit Teufelsfeuer-Schein -->
+  <g fill="none" stroke-linecap="butt">
+    <path d="M335.7 161.1 A104 104 0 1 0 360 228 L262 228" stroke="#5fe03c" stroke-width="64" stroke-opacity="0.55" filter="url(#glow)"/>
+    <g filter="url(#shadow)">
+      <path d="M335.7 161.1 A104 104 0 1 0 360 228 L266 228" stroke="url(#gold)" stroke-width="54" stroke-linejoin="miter"/>
+    </g>
+  </g>
+</svg>

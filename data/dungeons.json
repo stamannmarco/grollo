@@ -1,0 +1,39 @@
+{
+  "info": "NPC- und Questnamen englisch wie in der Quelle (deutsche Namen ungeprüft, daher nicht übersetzt). Quests, die man VOR einem Dungeon holen sollte. Schlüssel = englischer Dungeon-Name wie in guide.rs/ForeverDungeonJournal. faction: Horde/Alliance/Neutral. Questnamen englisch (Quelle hat keine deutschen Namen). Laut Warcraft Tavern sind die Quests 'mostly the same' wie in Classic, Zul'Farrak/Maraudon basieren auf Classic-Daten.",
+  "dungeons": {
+    "Scarlet Monastery: Graveyard": { "source": "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/", "quests": [
+      { "name": "Vorrel's Revenge", "level": 25, "faction": "Horde", "giver": "Vorrel Sengutz (im Friedhof)", "note": "Abgabe bei Monika Sengutz, Tarrens Mühle; Ring von Nancy Vishas (Alteracgebirge)" },
+      { "name": "Into The Scarlet Monastery", "level": 33, "faction": "Horde", "giver": "Varimathras, Unterstadt (Königsviertel)", "note": "Bosse in drei der vier Flügel" },
+      { "name": "Hearts of Zeal", "level": 30, "faction": "Horde", "giver": "Master Apothecary Faranell, Unterstadt", "note": "Vorquest aus dem Kral der Klingenhauer" } ] },
+    "Scarlet Monastery: Library": { "source": "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/", "quests": [
+      { "name": "Compendium of the Fallen", "level": 28, "faction": "Horde", "giver": "Sage Truthseeker, Donnerfels", "note": "nur Tauren, Trolle, Orcs" },
+      { "name": "Test of Lore", "level": 25, "faction": "Horde", "giver": "Parqual Fintallas, Unterstadt", "note": "lange Kette, Start in Tausend Nadeln" },
+      { "name": "Into The Scarlet Monastery", "level": 33, "faction": "Horde", "giver": "Varimathras, Unterstadt", "note": "" } ] },
+    "Scarlet Monastery: Armory": { "source": "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/", "quests": [
+      { "name": "Into The Scarlet Monastery", "level": 33, "faction": "Horde", "giver": "Varimathras, Unterstadt", "note": "" } ] },
+    "Scarlet Monastery: Cathedral": { "source": "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-quests/", "quests": [
+      { "name": "Into The Scarlet Monastery", "level": 33, "faction": "Horde", "giver": "Varimathras, Unterstadt", "note": "" } ] },
+    "Razorfen Downs": { "source": "https://www.warcrafttavern.com/forever/guides/razorfen-downs-quests/", "quests": [
+      { "name": "Bring the End", "level": 37, "faction": "Horde", "giver": "Andrew Brownell, Unterstadt (Magieviertel)", "note": "Schädel von Amnennar (Endboss)" },
+      { "name": "A Host of Evil", "level": 28, "faction": "Neutral", "giver": "Myriam Moonsinger, Hügel vor dem Dungeon (Brachland)", "note": "" },
+      { "name": "Scourge of the Downs", "level": 32, "faction": "Neutral", "giver": "Belnistrasz (Zelle im Dungeon)", "note": "danach Eskorte 'Extinguishing the Idol'" } ] },
+    "Uldaman": { "source": "https://www.warcrafttavern.com/forever/guides/uldaman-quests/", "quests": [
+      { "name": "Uldaman Reagent Run", "level": 36, "faction": "Horde", "giver": "Jarkal Mossmeld, Kargath (Ödland)", "note": "Vorquest 'Badlands Reagent Run'" },
+      { "name": "Reclaimed Treasures", "level": 33, "faction": "Horde", "giver": "Patrick Garrett, Unterstadt (Handelsviertel)", "note": "Truhe direkt vor Uldaman" },
+      { "name": "Necklace Recovery", "level": 37, "faction": "Horde", "giver": "Dran Droffers, Die Gasse (Orgrimmar)", "note": "" },
+      { "name": "Solution to Doom", "level": 30, "faction": "Neutral", "giver": "Theldurin the Lost, Ödland", "note": "Tafel aus der Truhe vor dem Dungeon" },
+      { "name": "The Platinum Discs", "level": 40, "faction": "Neutral", "giver": "Discs of Norgannon (im Dungeon)", "note": "lange Kette" } ] },
+    "Zul'Farrak": { "source": "https://www.warcrafttavern.com/forever/guides/zulfarrak-quests/", "quests": [
+      { "name": "The Spider God", "level": 40, "faction": "Horde", "giver": "Master Gadrin, Sen'jin (Durotar)", "note": "Kette startet mit einer Giftflasche aus dem Hinterland" },
+      { "name": "Scarab Shells", "level": 40, "faction": "Neutral", "giver": "Tran'rek, Gadgetzan", "note": "" },
+      { "name": "Troll Temper", "level": 40, "faction": "Neutral", "giver": "Trenton Lighthammer, Gadgetzan", "note": "" },
+      { "name": "Divino-matic Rod", "level": 40, "faction": "Neutral", "giver": "Chief Engineer Bilgewhizzle, Gadgetzan", "note": "" },
+      { "name": "Tiara of the Deep", "level": 40, "faction": "Neutral", "giver": "Tabetha, Düstermarschen", "note": "" } ] },
+    "Maraudon": { "source": "https://www.warcrafttavern.com/forever/guides/maraudon-quests/", "quests": [
+      { "name": "Shadowshard Fragments", "level": 38, "faction": "Horde", "giver": "Uthel'nay, Tal der Geister (Orgrimmar)", "note": "Splitter von Elementaren vor Maraudon" },
+      { "name": "Vyletongue Corruption", "level": 41, "faction": "Horde", "giver": "Vark Battlescar, Schattenflucht (Desolace)", "note": "Phiole an den orangen Teichen füllen" },
+      { "name": "Corruption of Earth and Seed", "level": 45, "faction": "Horde", "giver": "Selendra, Schattenflucht (Desolace)", "note": "Prinzessin Theradras (Endboss)" },
+      { "name": "Twisted Evils", "level": 41, "faction": "Neutral", "giver": "Willow, Desolace", "note": "" },
+      { "name": "Legends of Maraudon", "level": 41, "faction": "Neutral", "giver": "Cavindra, Höhlen vor Maraudon", "note": "" } ] }
+  }
+}

@@ -1,0 +1,22 @@
+# Build
+target/
+dist/
+
+# Daten, die die App zur Laufzeit anlegt (pro Rechner/Spieler)
+data/config.txt
+data/ui.txt
+data/crash.log
+data/chars/
+data/casc-cache/
+data/community-listfile.csv
+data/look.txt
+data/look.txt.alt
+data/probe/
+data/*.log
+
+# Editor/OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

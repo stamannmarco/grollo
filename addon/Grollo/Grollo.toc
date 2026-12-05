@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: |cffe8b04aGrollo|r
+## Notes: Companion for the Grollo desktop app: saves your character for the app, shows tips, sells junk and repairs. Minimap button to save data and open settings.
+## Notes-deDE: Begleiter für die Grollo-Desktop-App: speichert deinen Charakter für die App, zeigt Tipps, verkauft Plunder und repariert. Minimap-Button zum Speichern und für die Einstellungen.
+## Author: Marco
+## Version: 0.9.0
+## IconTexture: Interface\AddOns\Grollo\Media\Icon
+## SavedVariables: GrolloOptions
+## SavedVariablesPerCharacter: GrolloDB
+## AddonCompartmentFunc: Grollo_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: Grollo_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: Grollo_OnAddonCompartmentLeave
+## X-Category: Quality of Life
+## X-License: MIT
+
+Locale.lua
+Util.lua
+Scan.lua
+Automation.lua
+Tips.lua
+Minimap.lua
+Options.lua
+Core.lua
