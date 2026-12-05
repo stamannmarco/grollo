@@ -28,7 +28,7 @@ if GetLocale() == "deDE" then
     -- Kategorien für ungespeicherte Änderungen
     cat_level = "Stufe", cat_gear = "Ausrüstung", cat_bags = "Taschen", cat_quests = "Quests", cat_talents = "Talente",
     cat_spells = "Zauber", cat_skills = "Berufe", cat_gold = "Gold", cat_zone = "Position", cat_pet = "Begleiter",
-    cat_bank = "Bank", cat_trainer = "Lehrer", cat_recipes = "Rezepte", cat_look = "Aussehen", cat_bars = "Leisten",
+    cat_bank = "Bank", cat_trainer = "Lehrer", cat_recipes = "Rezepte", cat_look = "Aussehen", cat_bars = "Leisten", cat_collection = "Sammlung", cat_runs = "Dungeon-Läufe",
     -- Tipps
     tipsTitle = "Tipps", allDone = "Alles erledigt.",
     talentFree = "%d Talentpunkt(e) frei!", questsDone = "%d Quest(s) fertig zum Abgeben",
@@ -80,7 +80,7 @@ else
     never = "never",
     cat_level = "level", cat_gear = "gear", cat_bags = "bags", cat_quests = "quests", cat_talents = "talents",
     cat_spells = "spells", cat_skills = "professions", cat_gold = "gold", cat_zone = "position", cat_pet = "pet",
-    cat_bank = "bank", cat_trainer = "trainer", cat_recipes = "recipes", cat_look = "appearance", cat_bars = "action bars",
+    cat_bank = "bank", cat_trainer = "trainer", cat_recipes = "recipes", cat_look = "appearance", cat_bars = "action bars", cat_collection = "collection", cat_runs = "dungeon runs",
     tipsTitle = "Tips", allDone = "All done.",
     talentFree = "%d talent point(s) unspent!", questsDone = "%d quest(s) ready to turn in",
     demon = "%s missing: class quest from level %d at your warlock trainer",

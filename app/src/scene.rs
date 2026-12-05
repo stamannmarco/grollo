@@ -14,6 +14,19 @@ pub const HORIZON: [f32; 3] = [0.024, 0.028, 0.029];
 #[derive(Resource)]
 pub struct Backdrop { pub sky: Handle<StandardMaterial>, pub portrait: Handle<StandardMaterial>, pub tint: [f32; 3] }
 
+/// Eigene Kulisse (Himmel, Boden): wird ausgeblendet, sobald eine Szene aus der Charakterauswahl geladen ist
+#[derive(Component)]
+pub struct ProcScene;
+
+/// Szene aus der Charakterauswahl je Volk (ChrRaces-ID) als Datei-ID im Spiel
+pub fn glue_for_race(race: u32) -> Option<u32> {
+    Some(match race {
+        1 => 131948, 2 => 132003, 3 => 131940, 4 => 131993, 5 => 132035, 6 => 132046, 7 => 430171, 8 => 429097,
+        10 => 131921, 11 => 131934, 95 | 96 => 8035354,
+        _ => return None,
+    })
+}
+
 // ------------------------------------------------------------------ Rauschen
 fn hash(x: i32, y: i32, z: i32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343) ^ (y as u32).wrapping_mul(0xd816_3841) ^ (z as u32).wrapping_mul(0xcb1a_b31f);
@@ -193,11 +206,11 @@ pub fn setup(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Asse
     });
     // Bevys UV-Kugel hat die Pole auf der Z-Achse: um X drehen, damit oben (v = 0) wirklich oben ist
     commands.spawn((Mesh3d(meshes.add(Sphere::new(80.0).mesh().uv(96, 48))), MeshMaterial3d(sky.clone()),
-        Transform::from_rotation(Quat::from_rotation_x(-FRAC_PI_2))));
+        Transform::from_rotation(Quat::from_rotation_x(-FRAC_PI_2)), ProcScene));
     // Boden
     commands.spawn((Mesh3d(meshes.add(ground_mesh(26.0, 40, 96, 12.0))), MeshMaterial3d(mats.add(StandardMaterial {
         base_color_texture: Some(images.add(ground_image())), perceptual_roughness: 0.92, reflectance: 0.2, ..default()
-    })), Transform::IDENTITY));
+    })), Transform::IDENTITY, ProcScene));
     // Hintergrund fürs Porträt: großes Bild hinter dem Kopf des Doubles
     let portrait = mats.add(StandardMaterial { base_color_texture: Some(images.add(portrait_image(tint))), unlit: true, fog_enabled: false, ..default() });
     commands.spawn((Mesh3d(meshes.add(Rectangle::new(3.2, 3.2))), MeshMaterial3d(portrait.clone()),

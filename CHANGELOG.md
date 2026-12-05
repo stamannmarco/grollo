@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.10.0
+
+**Gesamtpaket**
+- Setup (`Grollo-Setup-x.y.z.exe`): WoW-Ordner wählen, App und Addon werden in einem Rutsch installiert, ohne Downloads und ohne Administratorrechte. Startmenü, Desktop-Verknüpfung, Deinstallation über Windows.
+- Die exe bringt die C-Laufzeit mit, auf fremden PCs muss nichts nachinstalliert werden.
+
+**Addon**
+- Keine Abhängigkeiten mehr: kein LibDBIcon/LibStub, keine Daten aus ForeverXPbar oder ForeverDungeonJournal. Grollo erfasst selbst Spielzeit je Stufe, Kills, Quests und Tode je Sitzung sowie jeden Dungeon- und Raidlauf (Dauer, Kills, Bosse, EP, Gold, Tode).
+- Neu für Stufe 60: Ruf aller Fraktionen, Raid-IDs, Währungen, PvP-Rang, Schlüssel und Onyxia-Zugang.
+- Neu: Sammlung (Reittiere und Haustiere, gesammelt und fehlend mit Fundort).
+
+**App**
+- Kulisse wie in der Charakterauswahl: die Szene deines Volkes aus deiner WoW-Installation, mit Kamera, Licht und Bewegung der Szene; Begleiter steht auf seinem Platz in der Szene.
+- Alle Völker und beide Geschlechter laufen, auch Himmelsgeborene. Jäger zeigen ihr Tier (ein typisches Modell je Tierfamilie).
+- Neuer Tab Sammlung: alle Fraktionen mit Fortschritt, Reittiere und Haustiere (kontoweit) mit Suche, Liste der fehlenden samt Fundort, 3D-Vorschau jedes Reittiers und Haustiers neben dem Char.
+- Neuer Tab Endgame: Raids und IDs, Onyxia-Zugang, Schlüssel, Ruf mit Hinweisen, Sparziel episches Reittier, Währungen, Legacy-Punkte über Berufe, Wochenquest, eigene Läufe, alle Chars mit Gold.
+- Auf Stufe 60 zeigt die Kopfzeile Gold der letzten 7 Tage statt EP, die Sitzungen Gold pro Stunde.
+- Neue Tipps für Stufe 55 bis 60 (episches Reiten, Wochenquest, Legacy-Punkte).
+
 ## 0.9.0 – erste öffentliche Version
 
 **Addon**

@@ -1,6 +1,6 @@
 [package]
 name = "grollo"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 description = "Begleiter-App für WoW Forever: dein Charakter in 3D, Tipps, Talentplan, Quests mit Karte, Berufe und Sitzungen"
 license = "MIT"

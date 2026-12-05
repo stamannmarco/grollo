@@ -83,6 +83,14 @@ impl Db {
         let scale = d.f("CreatureModelScale");
         Some((d.arr("TextureVariationFileDataID").iter().map(|&x| x as u32).collect(), if scale > 0.0 { scale } else { 1.0 }))
     }
+    /// Kreatur über ihre Anzeige-ID (Reittiere, Haustiere): (Modell-Datei, Texturvarianten, Größe)
+    pub fn creature_by_display(&self, display: u32) -> Option<(u32, Vec<u32>, f32)> {
+        let d = self.creature_display.row(display)?;
+        let fdid = self.creature_model.row(d.u("ModelID"))?.u("FileDataID");
+        if fdid == 0 { return None; }
+        let scale = d.f("CreatureModelScale");
+        Some((fdid, d.arr("TextureVariationFileDataID").iter().map(|&x| x as u32).collect(), if scale > 0.0 { scale } else { 1.0 }))
+    }
     pub fn chr_model_for(&self, race: u32, sex: u32) -> Option<u32> {
         self.chr_race_x_model.iter().map(|r| r.u("ChrModelID")).find(|&m| self.chr_race_x_model.iter().any(|r| r.i("ChrRacesID") == race as i64 && r.u("ChrModelID") == m) && self.chr_model.row(m).map(|x| x.i("Sex") == sex as i64).unwrap_or(false))
     }

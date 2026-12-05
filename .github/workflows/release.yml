@@ -24,7 +24,7 @@ jobs:
         run: |
           cd addon
           lua5.1 tests/run.lua Grollo deDE
-          lua5.1 tests/run.lua Grollo enUS ldb
+          lua5.1 tests/run.lua Grollo enUS
 
   windows:
     name: App bauen (Windows)
@@ -42,19 +42,28 @@ jobs:
       - name: Bauen
         run: cargo build --release --locked --bin grollo
         working-directory: app
-      - name: Paket schnüren
+      - name: NSIS bereitstellen
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - name: Installer und Zip schnüren
         shell: pwsh
         run: |
           $ver = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           ./pack.ps1 -NoBuild -Version $ver
           "ZIP=dist/Grollo-$ver-windows.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SETUP=dist/Grollo-Setup-$ver.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
       - uses: actions/upload-artifact@v4
         with:
           name: grollo-windows
-          path: ${{ env.ZIP }}
+          path: |
+            ${{ env.SETUP }}
+            ${{ env.ZIP }}
       - name: Release anlegen
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP }}
+          files: |
+            ${{ env.SETUP }}
+            ${{ env.ZIP }}
           generate_release_notes: true

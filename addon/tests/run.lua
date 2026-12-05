@@ -1,16 +1,7 @@
--- Rauchtest des Addons gegen einen WoW-API-Nachbau. Aufruf (aus addon/): lua5.1 tests/run.lua Grollo [deDE|enUS] [ldb]
-local dir, locale, withLDB = arg[1], arg[2], arg[3]
+-- Rauchtest des Addons gegen einen WoW-API-Nachbau. Aufruf (aus addon/): lua5.1 tests/run.lua Grollo [deDE|enUS]
+local dir, locale = arg[1], arg[2]
 LOCALE = locale
 dofile((arg[0]:gsub("run.lua$", "wowmock.lua")))
-if withLDB == "ldb" then
-  local reg = {}
-  local libs = {
-    ["LibDataBroker-1.1"] = { NewDataObject = function(self, name, obj) LDB_OBJ = obj; return obj end },
-    ["LibDBIcon-1.0"] = { Register = function(self, name, obj, db) reg[name] = stubObj("ldbbtn") end, GetMinimapButton = function(self, n) return reg[n] end,
-      Show = function() LDB_SHOWN = true end, Hide = function() LDB_SHOWN = false end },
-  }
-  LibStub = function(name, silent) return libs[name] end
-end
 local ns = {}
 for line in io.lines(dir .. "/Grollo.toc") do
   if line:match("%.lua$") then
@@ -21,7 +12,13 @@ end
 local core
 for _, f in ipairs(frames) do local ev = rawget(f, "events"); if ev and ev.PLAYER_LOGIN then core = f end end
 assert(core, "Ereignis-Frame fehlt")
-local function fire(ev, ...) core.scripts.OnEvent(core, ev, ...) end
+-- Ereignis an alle Frames, die es angemeldet haben (Core, Endgame, Kampflog)
+local function fire(ev, ...)
+  for _, f in ipairs(frames) do
+    local e = rawget(f, "events")
+    if e and e[ev] and f.scripts.OnEvent then f.scripts.OnEvent(f, ev, ...) end
+  end
+end
 fire("ADDON_LOADED", "Grollo")
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD", true)
@@ -59,6 +56,31 @@ SHIFT = true; ns.MinimapClick("LeftButton"); SHIFT = false
 ns.MinimapClick("LeftButton")
 assert(reloaded == 1, "kein ReloadUI")
 assert(GrolloOptions.lastSave)
+-- Eigene Erfassung: Stufenzeit, Kills, Quests, Tode, Dungeon-Lauf mit Boss, Ruf, IDs, Schlüssel
+NOW = NOW + 120; fire("BAG_UPDATE_DELAYED"); runTimers()
+assert(GrolloDB.levelSecs and GrolloDB.levelSecs[37], "keine Stufenzeit")
+fire("CHAT_MSG_COMBAT_XP_GAIN", "Kobold stirbt, Ihr erhaltet 40 Erfahrung.")
+fire("CHAT_MSG_COMBAT_XP_GAIN", "Ihr erhaltet 900 Erfahrung.")
+fire("QUEST_TURNED_IN", 1384); fire("PLAYER_DEAD")
+local sess = GrolloDB.sessions[#GrolloDB.sessions]
+assert(sess.kills == 1 and sess.quests == 1 and sess.deaths == 1, "Sitzungszähler: " .. tostring(sess.kills) .. "/" .. tostring(sess.quests))
+INSTANCE = "Schwarzfelstiefen"; fire("ZONE_CHANGED_NEW_AREA"); runTimers()
+assert(GrolloDB.run and GrolloDB.run.name == "Schwarzfelstiefen", "Lauf nicht begonnen")
+CLEU = { 0, "PARTY_KILL", false, "Player-1-1", "", 0, 0, "Creature-0-1-2-3-9019" }; fire("COMBAT_LOG_EVENT_UNFILTERED"); fire("COMBAT_LOG_EVENT_UNFILTERED")
+fire("ENCOUNTER_END", 227, "Imperator Dagran Thaurissan", 1, 5, 1)
+NOW = NOW + 1500; MONEY = 150000; INSTANCE = nil; fire("ZONE_CHANGED_NEW_AREA"); runTimers()
+assert(GrolloDB.run and GrolloDB.run.outside, "Lauf sollte noch offen sein (Geisterlauf)")
+NOW = NOW + 700; fire("ZONE_CHANGED_NEW_AREA"); runTimers()
+local d = GrolloDB.dungeons and GrolloDB.dungeons["Schwarzfelstiefen"]
+assert(d and d.runs == 1 and d.kills == 2 and d.bosses["Imperator Dagran Thaurissan"] and d.secs == 1500, "Dungeon-Lauf: " .. tostring(d and d.secs))
+assert(not GrolloDB.run, "Lauf nicht abgeschlossen")
+ns.SaveAndReload()
+assert(GrolloDB.reputation and #GrolloDB.reputation == 2, "Ruf: " .. tostring(GrolloDB.reputation and #GrolloDB.reputation))
+assert(FACTIONS[3].isCollapsed, "eingeklappte Gruppe nicht wieder eingeklappt")
+assert(GrolloDB.lockouts[1].name == "Onyxias Hort" and GrolloDB.keys["16309"] == 1 and GrolloDB.currencies[1].max == 250)
+assert(GrolloDB.mounts and #GrolloDB.mounts.have == 1 and #GrolloDB.mounts.missing == 1 and GrolloDB.mounts.total == 2, "Reittiere")
+assert(GrolloDB.mounts.missing[1].source == "Händler: Ogunaro\nOrgrimmar", "Quelltext: " .. tostring(GrolloDB.mounts.missing[1].source))
+assert(GrolloDB.companions and GrolloDB.companions.owned == 1 and GrolloDB.companions.have[1].display == 9041, "Haustiere")
 -- Tooltip füllen
 local tt = stubObj("tt"); local lines = {}
 tt.AddLine = function(_, t) lines[#lines+1] = t end
@@ -70,5 +92,5 @@ SlashCmdList.GROLLO("minimap"); SlashCmdList.GROLLO("tipps"); SlashCmdList.GROLL
 Grollo_OnAddonCompartmentEnter("Grollo", stubObj("menu")); Grollo_OnAddonCompartmentClick("Grollo", "RightButton")
 assert(SETTINGS_REG, "nicht in den Spiel-Einstellungen")
 for _, p in ipairs(printed) do assert(not p:lower():find("claude"), "Claude im Text: " .. p) end
-rawprint("OK " .. (locale or "deDE") .. (withLDB and " ldb" or "") .. " · Ausgaben: " .. #printed .. " · offen: " .. ns.dirtyText())
+rawprint("OK " .. (locale or "deDE") .. " · Ausgaben: " .. #printed .. " · offen: " .. ns.dirtyText())
 for i = 1, math.min(#printed, 6) do rawprint("  " .. printed[i]) end

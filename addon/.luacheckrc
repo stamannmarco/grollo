@@ -12,8 +12,14 @@ read_globals = {
   -- Frames & UI
   "CreateFrame", "UIParent", "WorldFrame", "Minimap", "GameTooltip", "UISpecialFrames", "BackdropTemplateMixin",
   "RaidNotice_AddMessage", "RaidWarningFrame", "ChatTypeInfo", "SettingsPanel", "HideUIPanel", "Settings",
-  "GetCursorPosition", "GetMinimapShape", "PlaySound", "ReloadUI", "InCombatLockdown", "LibStub",
+  "GetCursorPosition", "GetMinimapShape", "PlaySound", "ReloadUI", "InCombatLockdown",
   "IsShiftKeyDown", "IsControlKeyDown", "GetLocale", "GetAddOnMetadata", "C_AddOns", "GetCoinTextureString",
+  -- Endgame & eigene Erfassung
+  "C_Reputation", "GetNumFactions", "GetFactionInfo", "ExpandFactionHeader", "CollapseFactionHeader", "tContains",
+  "IsInInstance", "GetInstanceInfo", "GetNumSavedInstances", "GetSavedInstanceInfo", "RequestRaidInfo", "C_CurrencyInfo",
+  "UnitPVPRank", "GetPVPRankInfo", "GetPVPRankProgress", "GetPVPLifetimeStats", "GetItemCount", "UnitGUID",
+  "CombatLogGetCurrentEventInfo", "COMBATLOG_XPGAIN_QUEST", "C_Timer",
+  "C_MountJournal", "C_PetJournal", "GetNumCompanions", "GetCompanionInfo",
   -- Spieler & Gegenstände
   "UnitName", "UnitClass", "UnitRace", "UnitLevel", "UnitSex", "UnitFactionGroup", "UnitXP", "UnitXPMax", "UnitExists",
   "UnitCreatureFamily", "UnitStat", "UnitArmor", "UnitHealthMax", "UnitPowerMax", "UnitAttackPower", "UnitCharacterPoints",

@@ -94,12 +94,14 @@ pub struct Backend {
     pub wow: PathBuf,
     /// Anprobe: (equipLoc, Item-ID, Name) – wird statt des angelegten Teils gezeigt
     pub tryon: Option<(String, u32, String)>,
+    /// Vorschau aus der Sammlung: (Anzeige-ID, Reittier?) statt des Begleiters
+    pub preview: Option<(u32, bool)>,
     /// Zonenkarten (erst beim Öffnen des Karten-Tabs geladen)
     map_db: Option<grollo::map::MapDb>,
 }
 
 #[derive(Resource)]
-struct Orbit { yaw: f32, pitch: f32, dist: f32, target: Vec3 }
+struct Orbit { yaw: f32, pitch: f32, dist: f32, target: Vec3, home: Option<(f32, f32, f32, Vec3)> }
 
 #[derive(Resource, Default)]
 struct Shot { frames: u32, path: Option<String>, tab: Option<String> }
@@ -212,6 +214,7 @@ fn load_backend() -> Result<Backend, String> {
     Ok(Backend { casc, db, gfx_error, snap, look, opts, dirty: true, geo_override: std::env::var("GROLLO_GEO").unwrap_or_default(), last_check: 0.0, chars,
         wow: wow.unwrap_or_default(), map_db: None,
         // Testhilfe: GROLLO_TRYON=INVTYPE_FEET,1234 zieht ein Teil zur Probe an
+        preview: std::env::var("GROLLO_PREVIEW").ok().and_then(|v| { let (d, m) = v.split_once(',')?; Some((d.parse().ok()?, m == "1")) }),
         tryon: std::env::var("GROLLO_TRYON").ok().and_then(|v| { let (l, i) = v.split_once(',')?; Some((l.to_string(), i.parse().ok()?, "Test".to_string())) }) })
 }
 
@@ -357,14 +360,14 @@ fn main() {
         .insert_resource(Shot { frames: 0, path: shot, tab: std::env::var("GROLLO_TAB").ok() })
         .insert_resource({
             let c: Vec<f32> = std::env::var("GROLLO_CAM").ok().map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
-            Orbit { yaw: *c.get(2).unwrap_or(&0.35), pitch: 0.08, dist: *c.first().unwrap_or(&4.9), target: Vec3::new(-0.45, *c.get(1).unwrap_or(&1.15), 0.0) }
+            Orbit { yaw: *c.get(2).unwrap_or(&0.35), pitch: 0.08, dist: *c.first().unwrap_or(&4.9), target: Vec3::new(-0.45, *c.get(1).unwrap_or(&1.15), 0.0), home: None }
         })
         .add_systems(Startup, (setup_scene, effects::setup))
         .add_systems(EguiPrimaryContextPass, ui::ui_system)
         .add_systems(First, poll_loader)
-        .add_systems(Update, (live_reload, rebuild, animate, animate_portrait, animate_pet, effects::sync_shards, effects::animate, layout_cameras, screenshot).chain())
+        .add_systems(Update, (live_reload, rebuild, animate, animate_portrait, animate_pet, animate_glue, effects::sync_shards, effects::animate, layout_cameras, screenshot).chain())
         .add_systems(Update, orbit.run_if(not(egui_wants_any_pointer_input)))
-        .add_systems(Update, (fs_test, toggle_fullscreen, set_window_icon))
+        .add_systems(Update, (fs_test, toggle_fullscreen, set_window_icon, debug_cam))
         .run();
 }
 
@@ -375,10 +378,22 @@ fn to_image(img: &Rgba) -> Image {
 /// Ein Mesh pro Batch (sichtbares Geoset) mit eigenem Material
 fn batch_meshes(model: &m2::Model, skin: &m2::Skin, visible: &dyn Fn(u16) -> bool, tex_for: &mut dyn FnMut(usize) -> Option<Handle<Image>>,
                 meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>, dynamic: bool) -> Vec<(Part, Handle<StandardMaterial>)> {
+    batch_meshes_ex(model, skin, visible, tex_for, meshes, mats, dynamic, false)
+}
+
+/// `scene`: Kulisse aus der Charakterauswahl – Farbe/Deckkraft der Batches beachten, kein Nebel
+#[allow(clippy::too_many_arguments)]
+fn batch_meshes_ex(model: &m2::Model, skin: &m2::Skin, visible: &dyn Fn(u16) -> bool, tex_for: &mut dyn FnMut(usize) -> Option<Handle<Image>>,
+                meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>, dynamic: bool, scene: bool) -> Vec<(Part, Handle<StandardMaterial>)> {
     let mut out = vec![];
     for (bi, b) in skin.batches.iter().enumerate() {
         let sm = &skin.submeshes[b.submesh as usize];
         if !visible(sm.id) { continue; }
+        // Farbe und Deckkraft (Szenen blenden Teile darüber ein und aus)
+        let color = if scene && b.color >= 0 { model.colors.get(b.color as usize).copied().unwrap_or([1.0; 4]) } else { [1.0; 4] };
+        let weight = if scene { model.weight_lookup.get(b.weight as usize).and_then(|&i| model.tex_weights.get(i as usize)).copied().unwrap_or(1.0) } else { 1.0 };
+        let opacity = (color[3] * weight).clamp(0.0, 1.0);
+        if opacity < 0.02 { continue; }
         let tex_index = model.texture_lookup.get(b.tex_combo as usize).copied().unwrap_or(0) as usize;
         let Some(tex) = tex_for(tex_index) else { continue };
         let mat = model.materials.get(b.material as usize).cloned().unwrap_or(m2::Material { flags: 0, blend: 0 });
@@ -396,9 +411,12 @@ fn batch_meshes(model: &m2::Model, skin: &m2::Skin, visible: &dyn Fn(u16) -> boo
         let mesh = Mesh::new(PrimitiveTopology::TriangleList, usage)
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos).with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nrm)
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv).with_inserted_indices(Indices::U32(idx));
-        let alpha_mode = match mat.blend { 0 => AlphaMode::Opaque, 1 => AlphaMode::Mask(0.5), 3 | 4 => AlphaMode::Add, 5 | 6 => AlphaMode::Multiply, _ => AlphaMode::Blend };
+        let mut alpha_mode = match mat.blend { 0 => AlphaMode::Opaque, 1 => AlphaMode::Mask(0.5), 3 | 4 => AlphaMode::Add, 5 | 6 => AlphaMode::Multiply, _ => AlphaMode::Blend };
+        if opacity < 0.99 && matches!(alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) { alpha_mode = AlphaMode::Blend; }
         let material = mats.add(StandardMaterial {
-            base_color_texture: Some(tex), perceptual_roughness: 0.75, reflectance: 0.25, alpha_mode,
+            base_color_texture: Some(tex), perceptual_roughness: if scene { 0.95 } else { 0.75 }, reflectance: if scene { 0.1 } else { 0.25 }, alpha_mode,
+            base_color: Color::srgba(color[0].clamp(0.0, 1.0), color[1].clamp(0.0, 1.0), color[2].clamp(0.0, 1.0), opacity),
+            fog_enabled: !scene,
             // Alle Teile haben denselben Mittelpunkt -> bei gleicher Entfernung sortiert die Engine transparente Teile
             // zufällig um (Flackern). Kleiner Versatz je Batch = feste Reihenfolge wie im Modell.
             depth_bias: if matches!(alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) { 0.0 } else { bi as f32 * 0.001 },
@@ -494,37 +512,181 @@ fn spawn_char(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Ass
     Some((c, Portrait { model, parts: keep_p, attached: attached_p, head_bone, idle, time: 0.0, talk_time: 0.0 }))
 }
 
+// ------------------------------------------------------------------ Kulisse aus der Charakterauswahl (je Volk)
+#[derive(Component)] struct GluePart;
+#[derive(Resource)]
+struct Glue { fdid: u32, model: m2::Model, parts: Vec<Part>, seq: usize, time: f32, animated: bool, xf: Transform }
+
+/// Was die Szene für Kamera und Begleiter vorgibt (schon in Bevy-Koordinaten, Char steht im Ursprung und blickt nach +Z)
+struct GlueView { cam_pos: Vec3, fov: f32, far: f32, pet: Option<Vec3> }
+
+/// Szene der Charakterauswahl für das Volk des Chars aus der lokalen Installation laden.
+/// Liefert die Szene, ihre Kamera und die Höhe des Bodens an der Stelle des Begleiters.
+fn spawn_glue(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>, images: &mut Assets<Image>, be: &Backend) -> Option<(Glue, GlueView)> {
+    let casc = be.casc.as_ref()?;
+    let env = std::env::var("GROLLO_GLUE").ok();
+    if env.as_deref() == Some("0") || profile::config_get("scene").as_deref() == Some("0") { return None; }
+    let fdid = glue_fdid(be)?;
+    let _ = env;
+    let file = casc.read(fdid).map_err(|e| warn!("Kulisse {fdid}: {e:#}")).ok()?;
+    let model = character::load_model_with_anims(casc, &file).map_err(|e| warn!("Kulisse {fdid}: {e:#}")).ok()?;
+    let skin = m2::Skin::parse(&casc.read(*model.skin_fdids.first()?).ok()?).ok()?;
+    let cam = model.cameras.first()?.clone();
+    let mut cache: HashMap<usize, Option<Handle<Image>>> = HashMap::new();
+    let mut tf = |i: usize| -> Option<Handle<Image>> {
+        cache.entry(i).or_insert_with(|| {
+            let kind = model.textures.get(i)?.kind;
+            if kind != 0 { return None; }
+            let fd = model.texture_fdids.get(i).copied().filter(|&f| f != 0)?;
+            let img = casc.read(fd).ok().and_then(|d| grollo::blp::decode(&d).ok())?;
+            Some(images.add(to_image(&img)))
+        }).clone()
+    };
+    let all = |_: u16| true;
+    // bewegt sich etwas (Wolken, Fahnen, Wasser)? Dann jeden Frame verformen, sonst einmal
+    let animated = model.bones.iter().any(|b| b.trans.per_seq.iter().chain(b.scale.per_seq.iter()).any(|(t, _)| t.len() > 1) || b.rot.per_seq.iter().any(|(t, _)| t.len() > 1));
+    let built = batch_meshes_ex(&model, &skin, &all, &mut tf, meshes, mats, true, true);
+    let parts: Vec<Part> = built.iter().map(|(p, _)| Part { mesh: p.mesh.clone(), verts: p.verts.clone() }).collect();
+    let seq = model.sequences.iter().position(|s| s.id == 0).unwrap_or(0);
+    let bm = anim::bone_matrices(&model, seq, 0, &model.global_loops);
+    skin_parts(&model, &bm, &parts, meshes);
+    // Platz des Chars: Anbringungspunkt 0 der Szene, Punkt 1 ist der zweite Platz (dort steht der Begleiter).
+    // Die Szene wird so verschoben und gedreht, dass der Char im Ursprung steht und die Kamera vor ihm (+Z).
+    let att = |id: u32| -> Option<Vec3> {
+        let ai = *model.attachment_lookup.get(id as usize)?;
+        let a = model.attachments.get(usize::try_from(ai).ok()?)?;
+        let m = bm.get(a.bone as usize).copied().unwrap_or(Mat4::IDENTITY);
+        Some(w2b(m.transform_point3(Vec3::from(a.pos)).into()))
+    };
+    let (spot, pet_spot) = (att(0), att(1));
+    let mut g = Glue { fdid, model, parts, seq, time: 0.0, animated, xf: Transform::IDENTITY };
+    let a = match spot {
+        Some(a) => a,
+        // ohne Anbringungspunkt: Ursprung, Boden darunter auf Höhe 0
+        None => Vec3::new(0.0, ground_height(meshes, &g, 0.0, 0.0).unwrap_or(0.0), 0.0),
+    };
+    let (cp, ct) = (w2b(cam.pos), w2b(cam.target));
+    let rel = cp - a;
+    let rot = Quat::from_rotation_y(-rel.x.atan2(rel.z));
+    g.xf = Transform { translation: -(rot * a), rotation: rot, scale: Vec3::ONE };
+    let to_local = |p: Vec3| rot * (p - a);
+    // Begleiter: auf Punkt 1, aber nicht weiter als 2,5 m vom Char weg
+    let pet = pet_spot.map(to_local).map(|p| { let h = Vec3::new(p.x, 0.0, p.z); let d = h.length(); if d > 2.5 { Vec3::new(p.x * 2.5 / d, p.y, p.z * 2.5 / d) } else { p } });
+    for (p, m) in built { commands.spawn((Mesh3d(p.mesh), MeshMaterial3d(m), g.xf, GluePart)); }
+    info!("Kulisse {fdid}: {} Teile, {} Knochen{}, Platz {:?}, Begleiter {:?}", g.parts.len(), g.model.bones.len(), if animated { ", bewegt" } else { "" }, spot, pet);
+    for l in &g.model.lights { info!("Kulissen-Licht: Art {} Umgebung {:?} Licht {:?}", l.kind, l.ambient, l.diffuse); }
+    // Öffnungswinkel der Szene gilt waagerecht für ein 4:3-Bild (so sind die alten Szenen gebaut): senkrecht umrechnen
+    let vfov = 2.0 * ((cam.fov.clamp(0.3, 2.4) / 2.0).tan() * 0.75).atan();
+    let _ = ct;
+    let view = GlueView { cam_pos: to_local(cp), fov: vfov, far: cam.far, pet };
+    Some((g, view))
+}
+
+/// Welche Szene zum Char gehört (None: eigene Kulisse). GROLLO_GLUE=<id>|0 oder config scene=0 zum Testen/Abschalten
+fn glue_fdid(be: &Backend) -> Option<u32> {
+    let env = std::env::var("GROLLO_GLUE").ok();
+    if env.as_deref() == Some("0") || profile::config_get("scene").as_deref() == Some("0") || be.casc.is_none() { return None; }
+    env.and_then(|v| v.parse().ok()).or_else(|| scene::glue_for_race(be.look.race))
+}
+
+/// Höhe des Bodens der Szene unter einem Punkt (Bevy-Koordinaten), für Begleiter und Effekte
+fn ground_height(meshes: &Assets<Mesh>, glue: &Glue, x: f32, z: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    for p in &glue.parts {
+        let Some(mesh) = meshes.get(&p.mesh) else { continue };
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { continue };
+        let Some(Indices::U32(idx)) = mesh.indices() else { continue };
+        let tp = |i: u32| glue.xf.transform_point(Vec3::from(pos[i as usize]));
+        for t in idx.chunks_exact(3) {
+            let (a, b, c) = (tp(t[0]), tp(t[1]), tp(t[2]));
+            // Schwerpunktkoordinaten in der XZ-Ebene
+            let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+            if d.abs() < 1e-6 { continue; }
+            let w1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+            let w2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+            let w3 = 1.0 - w1 - w2;
+            if w1 < 0.0 || w2 < 0.0 || w3 < 0.0 { continue; }
+            let y = a.y * w1 + b.y * w2 + c.y * w3;
+            // höchste Fläche knapp unter Hüfthöhe: Boden, nicht Dach oder Himmel
+            if y < 0.9 && best.is_none_or(|bb| y > bb) { best = Some(y); }
+        }
+    }
+    best
+}
+
+fn animate_glue(time: Res<Time>, glue: Option<ResMut<Glue>>, mut meshes: ResMut<Assets<Mesh>>) {
+    let Some(mut g) = glue else { return };
+    if !g.animated { return; }
+    let dur = g.model.sequences.get(g.seq).map(|s| s.duration.max(1)).unwrap_or(1) as f32;
+    g.time = (g.time + time.delta_secs() * 1000.0) % dur;
+    let mats = anim::bone_matrices(&g.model, g.seq, g.time as u32, &g.model.global_loops);
+    skin_parts(&g.model, &mats, &g.parts, &mut meshes);
+}
+
 // ------------------------------------------------------------------ Dämon neben dem Char (Hexenmeister)
 #[derive(Component)] struct PetPart;
 #[derive(Resource)]
 struct Pet { model: m2::Model, parts: Vec<Part>, seq: usize, time: f32 }
 
-/// Begleiter-Familie (UnitCreatureFamily, deutsch oder englisch) -> Modell (HD-Versionen aus den Spieldaten)
-fn pet_model(family: &str) -> Option<u32> {
+/// Begleiter-Familie (UnitCreatureFamily, deutsch oder englisch) -> (Modell aus den Spieldaten, gewünschte Höhe neben dem Char)
+fn pet_model(family: &str) -> Option<(u32, f32)> {
     Some(match family {
-        "Wichtel" | "Imp" => 1098889,
-        "Leerwandler" | "Voidwalker" => 1410363,
-        "Sukkubus" | "Succubus" => 1380189,
-        "Inkubus" | "Incubus" => 4292136,
-        "Teufelsjäger" | "Felhunter" => 1108873,
+        // Hexenmeister
+        "Wichtel" | "Imp" => (1098889, 0.95),
+        "Leerwandler" | "Voidwalker" => (1410363, 2.0),
+        "Sukkubus" | "Succubus" => (1380189, 2.0),
+        "Inkubus" | "Incubus" => (4292136, 2.0),
+        "Teufelsjäger" | "Felhunter" => (1108873, 1.3),
+        // Jäger: ein typisches Modell je Tierfamilie (das echte Fell des eigenen Tiers kennt das Spiel-API nicht)
+        "Wolf" => (126487, 1.0),
+        "Katze" | "Cat" => (123162, 0.95),
+        "Bär" | "Bear" => (1266661, 1.5),
+        "Eber" | "Boar" => (3978441, 0.95),
+        "Raptor" => (1043712, 1.5),
+        "Krebs" | "Crab" => (1516641, 0.8),
+        "Krokilisk" | "Crocolisk" => (123324, 0.6),
+        "Gorilla" => (1716212, 1.6),
+        "Spinne" | "Spider" => (3095173, 0.9),
+        "Skorpid" | "Scorpid" => (125815, 0.8),
+        "Schildkröte" | "Turtle" => (126281, 0.8),
+        "Weitschreiter" | "Tallstrider" => (2323979, 2.0),
+        "Fledermaus" | "Bat" => (804504, 1.0),
+        "Hyäne" | "Hyena" => (1519595, 1.0),
+        "Eule" | "Owl" => (1135153, 1.0),
+        "Aasvogel" | "Carrion Bird" => (123137, 1.0),
+        "Windnatter" | "Wind Serpent" => (1661930, 1.2),
         _ => return None,
     })
 }
 
 /// Gerade beschworener (zuletzt gesehener) Begleiter laut Addon
 fn active_pet(s: &SnapData) -> Option<String> {
+    // nur Klassen mit festem Begleiter
+    if !matches!(s.ch().get("classToken").s(), "WARLOCK" | "HUNTER") { return None; }
     let a = s.db.get("activePet").s();
     if !a.is_empty() { return Some(a.to_string()); }
     // ältere Addon-Version: der zuletzt aktualisierte Eintrag
     s.db.get("pets").entries().into_iter().max_by(|a, b| a.1.get("updated").s().cmp(b.1.get("updated").s())).map(|(k, _)| k.to_string())
 }
 
-fn spawn_pet(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>, images: &mut Assets<Image>, be: &Backend) -> Option<Pet> {
+fn spawn_pet(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>, images: &mut Assets<Image>, be: &Backend, at: Option<Vec3>) -> Option<Pet> {
     let (casc, db) = (be.casc.as_ref()?, be.db.as_ref()?);
-    let family = active_pet(&be.snap)?;
-    let fdid = pet_model(&family)?;
+    // Vorschau aus der Sammlung (Reittier oder Haustier) hat Vorrang vor dem Begleiter
+    let (fdid, want, preset, family, at) = match be.preview {
+        Some((display, mount)) => {
+            let (fdid, tex, _) = db.creature_by_display(display)?;
+            // Reittiere etwas weiter weg, damit sie nicht in den Char ragen
+            let at = Some(at.map(|p| Vec3::new(p.x * 1.35, p.y, p.z * 1.35)).unwrap_or(Vec3::new(-2.0, 0.0, -1.0)));
+            (fdid, if mount { 2.1 } else { 0.7 }, Some(tex), format!("Vorschau {display}"), at)
+        }
+        None => {
+            let family = active_pet(&be.snap)?;
+            let (fdid, want) = pet_model(&family)?;
+            (fdid, want, None, family, at)
+        }
+    };
     let file = casc.read(fdid).ok()?;
-    let model = character::load_model_with_anims(casc, &file).map_err(|e| warn!("Dämon {family}: {e:#}")).ok()?;
+    let model = character::load_model_with_anims(casc, &file).map_err(|e| warn!("Begleiter {family}: {e:#}")).ok()?;
     let mut skin = m2::Skin::parse(&casc.read(*model.skin_fdids.first()?).ok()?).ok()?;
     // Lose Teile ausblenden: Teilmeshes, die nur an einem freien Wurzelknochen hängen (nicht Knochen 0).
     // Beim HD-Leerwandler sind das zwei Armschienen-Kopien, die im Spiel per Transparenz-Animation
@@ -540,9 +702,8 @@ fn spawn_pet(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Asse
             if b != 0 && model.bones.get(b).is_some_and(|x| x.parent < 0) { sm.id = 9999; }
         }
     }
-    let (tex, _) = db.creature_textures(fdid).unwrap_or((vec![], 1.0));
+    let tex = match preset { Some(t) => t, None => db.creature_textures(fdid).map(|x| x.0).unwrap_or_default() };
     // Größe: auf eine glaubwürdige Höhe neben dem Char bringen (Modelle sind unterschiedlich groß gebaut)
-    let want = match family.as_str() { "Wichtel" | "Imp" => 0.95, "Teufelsjäger" | "Felhunter" => 1.3, _ => 2.0 };
     let h = skin.submeshes.iter().filter(|sm| sm.id != 9999).flat_map(|sm| (0..sm.icount as usize).map(move |k| sm.istart as usize + k))
         .map(|i| model.vertices[skin.vertices[skin.indices[i] as usize] as usize].pos[2]).fold(0.0f32, f32::max).max(0.1);
     let scale = want / h;
@@ -558,7 +719,7 @@ fn spawn_pet(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Asse
     };
     // nur Grundgeosets (x00/x01), sonst stehen alle Varianten übereinander
     let vis = |id: u16| id == 0 || id % 100 == 1;
-    let root = commands.spawn((Transform::from_xyz(-1.3, 0.0, -0.6).with_rotation(Quat::from_rotation_y(0.55)).with_scale(Vec3::splat(scale)), Visibility::default(), PetPart, CharPart)).id();
+    let root = commands.spawn((Transform::from_translation(at.unwrap_or(Vec3::new(-1.3, 0.0, -0.6))).with_rotation(Quat::from_rotation_y(0.55)).with_scale(Vec3::splat(scale)), Visibility::default(), PetPart, CharPart)).id();
     let mut parts = vec![];
     for (p, m) in batch_meshes(&model, &skin, &vis, &mut tf, meshes, mats, true) {
         let child = commands.spawn((Mesh3d(p.mesh.clone()), MeshMaterial3d(m), Transform::IDENTITY)).id();
@@ -657,19 +818,74 @@ fn live_reload(time: Res<Time>, be: Option<NonSendMut<Backend>>, mut st: ResMut<
 #[allow(clippy::too_many_arguments)]
 fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<Entity, With<CharPart>>, mut meshes: ResMut<Assets<Mesh>>,
            mut mats: ResMut<Assets<StandardMaterial>>, mut images: ResMut<Assets<Image>>, prev: Option<Res<Char>>,
-           mut fx: ResMut<effects::Fx>, mut backdrop: ResMut<scene::Backdrop>, mut fog: Query<&mut DistanceFog>) {
+           mut fx: ResMut<effects::Fx>, mut backdrop: ResMut<scene::Backdrop>, mut fog: Query<&mut DistanceFog>,
+           mut look: (ResMut<Orbit>, Option<Res<Glue>>, Query<Entity, With<GluePart>>, Query<&mut Visibility, With<scene::ProcScene>>,
+                      ResMut<GlobalAmbientLight>, Query<&mut DirectionalLight>, Query<&mut Projection, With<MainCam>>)) {
     let Some(mut be) = be else { return };
     if !be.dirty { return; }
     be.dirty = false;
+    // Kulisse aus der Charakterauswahl: nur neu laden, wenn sich das Volk (die Szene) geändert hat
+    let (orbit, glue, old_glue, proc_scene, ambient, sun, proj) = &mut look;
+    let want = glue_fdid(&be);
+    let mut glue_ok = glue.as_ref().is_some_and(|g| Some(g.fdid) == want);
+    let mut new_view: Option<(Vec3, f32)> = None;
+    // Platz für den Begleiter: aus der Szene (Punkt 1) bzw. Bodenhöhe an der üblichen Stelle
+    let mut pet_at: Option<Vec3> = if glue_ok { glue.as_ref().and_then(|g| ground_height(&meshes, g, -1.3, -0.6).map(|y| Vec3::new(-1.3, y, -0.6))) } else { None };
+    if !glue_ok {
+        for e in old_glue.iter() { commands.entity(e).despawn(); }
+        commands.remove_resource::<Glue>();
+        match spawn_glue(&mut commands, &mut meshes, &mut mats, &mut images, &be) {
+            Some((g, view)) => {
+                pet_at = view.pet.or_else(|| ground_height(&meshes, &g, -1.3, -0.6).map(|y| Vec3::new(-1.3, y, -0.6)));
+                // Kamera kommt aus der Szene; Abstand und Höhe richten sich nach der Größe des Chars (siehe unten)
+                new_view = Some((view.cam_pos, view.fov));
+                for mut p in proj.iter_mut() { if let Projection::Perspective(pp) = &mut *p { pp.fov = view.fov; pp.far = view.far.max(60.0) * 2.0; } }
+                // Licht der Szene: Umgebungslicht und Sonne in deren Farben
+                let amb = g.model.lights.iter().map(|l| l.ambient).fold([0.0f32; 3], |a, b| [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])]);
+                let dif = g.model.lights.iter().filter(|l| l.kind == 0).map(|l| l.diffuse).next().unwrap_or([1.0, 0.95, 0.85]);
+                if amb.iter().any(|&c| c > 0.01) { ambient.color = Color::linear_rgb(amb[0], amb[1], amb[2]); ambient.brightness = 900.0; }
+                for mut d in sun.iter_mut() { d.color = Color::linear_rgb(dif[0].min(1.5), dif[1].min(1.5), dif[2].min(1.5)); }
+                commands.insert_resource(g);
+                glue_ok = true;
+            }
+            None => {
+                orbit.home = None;
+                ambient.color = Color::srgb(0.72, 0.76, 0.85); ambient.brightness = 300.0;
+                for mut d in sun.iter_mut() { d.color = Color::srgb(1.0, 0.94, 0.86); }
+                for mut p in proj.iter_mut() { if let Projection::Perspective(pp) = &mut *p { *pp = PerspectiveProjection::default(); } }
+            }
+        }
+    }
+    for mut v in proc_scene.iter_mut() { *v = if glue_ok { Visibility::Hidden } else { Visibility::Inherited }; }
     // Klassenfarbe für Effekte, Himmel und Porträt-Hintergrund
     let tint = scene::class_tint(be.snap.ch().get("classToken").s());
     fx.set_tint(tint, &mut mats);
     scene::set_tint(&mut backdrop, tint, &mut mats, &mut images);
-    for mut f in &mut fog { f.color = scene::fog_color(tint); }
+    for mut f in &mut fog {
+        f.color = scene::fog_color(tint);
+        // mit Szene aus der Charakterauswahl kein eigener Nebel (die Szene bringt ihre Tiefe selbst mit)
+        f.falloff = if glue_ok { FogFalloff::Linear { start: 400.0, end: 2000.0 } } else { FogFalloff::Linear { start: 7.0, end: 22.0 } };
+    }
     for e in &old { commands.entity(e).despawn(); }
     let (keep_anim, keep_loop, keep_time) = prev.map(|c| (c.anim, c.looping, c.time)).unwrap_or((0, true, 0.0));
     match spawn_char(&mut commands, &mut meshes, &mut mats, &mut images, &be) {
         Some((mut c, p)) => {
+            // neue Szene: Kamera aus Richtung der Szenenkamera auf den Char richten, so weit weg, dass er ganz ins Bild passt
+            if let Some((cam, vfov)) = new_view {
+                // Größe des Chars über den Kopfknochen (Frisuren und Hörner würden die Höhe verfälschen)
+                let head = c.model.bones.iter().find(|b| b.key_id == 6).map(|b| b.pivot[2] * 1.12);
+                let h = head.unwrap_or_else(|| c.model.vertices.iter().map(|v| v.pos[2]).fold(0.0f32, f32::max)).clamp(0.8, 3.5);
+                // Blickpunkt etwas unter der Mitte: der Char steht so über dem Funkfenster
+                let t = Vec3::new(0.0, h * 0.42, 0.0);
+                let off = cam - t;
+                let dc = off.length().max(0.5);
+                // Richtung aus der Szene, Blick leicht von oben; Abstand so, dass der Char etwa die halbe Höhe füllt
+                let (yaw, pitch) = (off.x.atan2(off.z), (off.y / dc).asin().clamp(0.02, 0.25));
+                let want = h / (0.5 * 2.0 * (vfov / 2.0).tan());
+                let dist = want.clamp(dc * 0.7, dc * 1.6);
+                info!("Kamera: Char {h:.2} m hoch, Szenenkamera {dc:.2} m entfernt, Abstand {dist:.2}, Winkel {:.2}/{:.2}", yaw, pitch);
+                **orbit = Orbit { yaw, pitch, dist, target: t, home: Some((yaw, pitch, dist, t)) };
+            }
             c.play(keep_anim, keep_loop); c.time = keep_time;
             commands.insert_resource(c);
             commands.insert_resource(p);
@@ -677,7 +893,7 @@ fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<E
         None => { commands.remove_resource::<Char>(); commands.remove_resource::<Portrait>(); }
     }
     // Dämon daneben (Hexenmeister), sonst weg
-    match spawn_pet(&mut commands, &mut meshes, &mut mats, &mut images, &be) { Some(p) => commands.insert_resource(p), None => commands.remove_resource::<Pet>() }
+    match spawn_pet(&mut commands, &mut meshes, &mut mats, &mut images, &be, pet_at) { Some(p) => commands.insert_resource(p), None => commands.remove_resource::<Pet>() }
 }
 
 /// Sprechanimation (60) nur auf Kopf + Kinder legen, relativ zum Elternknochen des Kopfes
@@ -792,9 +1008,28 @@ fn orbit(mut o: ResMut<Orbit>, buttons: Res<ButtonInput<MouseButton>>, motion: R
     if *drag_ok && buttons.pressed(MouseButton::Left) { o.yaw -= motion.delta.x * 0.006; o.pitch = (o.pitch + motion.delta.y * 0.004).clamp(-0.4, 1.2); }
     else if *drag_ok && buttons.pressed(MouseButton::Right) { o.target.y = (o.target.y + motion.delta.y * 0.004).clamp(0.2, 2.4); }
     if in_view { o.dist = (o.dist * (1.0 - scroll.delta.y * 0.08)).clamp(0.8, 9.0); }
+    // Szene aus der Charakterauswahl: nur so weit drehen und zoomen, wie die Kulisse reicht
+    if let Some((y0, p0, d0, t0)) = o.home {
+        o.yaw = o.yaw.clamp(y0 - 0.6, y0 + 0.6);
+        o.pitch = o.pitch.clamp(p0 - 0.15, p0 + 0.45);
+        o.dist = o.dist.clamp(d0 * 0.35, d0 * 1.1);
+        o.target.x = t0.x; o.target.z = t0.z;
+        o.target.y = o.target.y.clamp(t0.y - 0.6, t0.y + 0.9);
+    }
     let Ok(mut t) = cam.single_mut() else { return };
     let pos = o.target + Vec3::new(o.yaw.sin() * o.pitch.cos(), o.pitch.sin(), o.yaw.cos() * o.pitch.cos()) * o.dist;
     *t = Transform::from_translation(pos).looking_at(o.target, Vec3::Y);
+}
+
+/// Testhilfe: GROLLO_DEBUGCAM=1 schreibt Kameraposition und Öffnungswinkel ins Log
+fn debug_cam(mut n: Local<u32>, cam: Query<(&Transform, &Projection, &Camera), With<MainCam>>, o: Res<Orbit>) {
+    if std::env::var("GROLLO_DEBUGCAM").is_err() { return; }
+    *n += 1;
+    if *n % 60 != 0 { return; }
+    for (t, p, c) in &cam {
+        let fov = if let Projection::Perspective(pp) = p { pp.fov } else { -1.0 };
+        info!("Kamera-Test: Pos {:?} Ziel {:?} Abstand {:.2} fov {fov:.2} viewport {:?}", t.translation, o.target, o.dist, c.viewport.as_ref().map(|v| v.physical_size));
+    }
 }
 
 /// Testhilfe: GROLLO_SHOT=pfad.png macht nach ~5 s einen Screenshot und beendet; GROLLO_TAB=talente usw. wählt einen Tab,

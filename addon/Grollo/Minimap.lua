@@ -1,13 +1,10 @@
 -- Grollo: Minimap-Button.
 -- Linksklick speichert die Daten für die App (Oberfläche neu laden), Rechtsklick öffnet die Einstellungen.
--- Ist LibDBIcon schon von einem anderen Addon geladen, meldet sich Grollo dort an. Dann sammeln
--- Button-Sammler (Leatrix Plus, OneForAll u. a.) den Button mit ein. Sonst baut Grollo einen eigenen.
+-- Eigener Button ohne Bibliotheken anderer Addons; zusätzlich ein Eintrag im Addon-Menü der Minimap.
 local _, ns = ...
 local L = ns.L
 
-local button      -- eigener Button (ohne LibDBIcon)
-local ldbButton   -- Button von LibDBIcon
-local DBI
+local button
 
 function ns.MinimapClick(mouse)
   if mouse == "RightButton" then ns.ToggleOptions(); return end
@@ -44,9 +41,7 @@ local function addBadge(b)
 end
 
 function ns.UpdateMinimapBadge()
-  for _, b in ipairs({ button, ldbButton }) do
-    if b and b.grolloBadge then b.grolloBadge:SetShown(ns.isDirty()) end
-  end
+  if button and button.grolloBadge then button.grolloBadge:SetShown(ns.isDirty()) end
 end
 
 -- Position am Rand der Minimap (rund oder eckig)
@@ -108,10 +103,7 @@ end
 
 function ns.SetMinimapShown(show)
   ns.opt().minimap = show and true or false
-  if DBI then
-    if show then DBI:Show("Grollo") else DBI:Hide("Grollo") end
-    ns.opt().ldbIcon.hide = not show
-  elseif show then
+  if show then
     createOwnButton():Show()
   elseif button then
     button:Hide()
@@ -119,28 +111,7 @@ function ns.SetMinimapShown(show)
   if ns.SyncOptions then ns.SyncOptions() end
 end
 
--- beim Einloggen (alle Addons geladen): LibDBIcon verwenden, wenn vorhanden
 function ns.InitMinimap()
-  local o = ns.opt()
-  local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
-  local icons = LibStub and LibStub("LibDBIcon-1.0", true)
-  if LDB and icons then
-    local ok = pcall(function()
-      local obj = LDB:NewDataObject("Grollo", {
-        type = "launcher", text = "Grollo", icon = ns.MINIMAP_ICON,
-        OnClick = function(_, mouse) ns.MinimapClick(mouse) end,
-        OnTooltipShow = function(tt) ns.FillTooltip(tt) end,
-      })
-      o.ldbIcon = o.ldbIcon or { minimapPos = o.minimapAngle }
-      o.ldbIcon.hide = not o.minimap
-      icons:Register("Grollo", obj, o.ldbIcon)
-      DBI = icons
-      ldbButton = icons.GetMinimapButton and icons:GetMinimapButton("Grollo")
-      addBadge(ldbButton)
-    end)
-    if ok then ns.UpdateMinimapBadge(); return end
-    DBI = nil
-  end
-  if o.minimap then createOwnButton():Show() end
+  if ns.opt().minimap then createOwnButton():Show() end
   ns.UpdateMinimapBadge()
 end

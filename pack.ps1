@@ -1,4 +1,4 @@
-# Baut das Paket zum Weitergeben: dist\Grollo-<Version>-windows.zip
+# Baut das Paket zum Weitergeben: dist\Grollo-Setup-<Version>.exe (Installer, braucht NSIS) und dist\Grollo-<Version>-windows.zip
 # Inhalt: grollo.exe, data (Tabellen-Definitionen, Tipp-Regeln, Gewichte, Dungeon-Daten), Addon, LIESMICH, Lizenzen
 param(
   [switch]$NoBuild,          # exe schon gebaut (z. B. in GitHub Actions)
@@ -29,5 +29,16 @@ New-Item -ItemType Directory -Force "$root\dist" | Out-Null
 $zip = "$root\dist\Grollo-$Version-windows.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $out -DestinationPath $zip
-Remove-Item $stage -Recurse -Force
 "Fertig: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
+
+# Installer (NSIS): makensis aus dem PATH oder dem Standard-Installationsort
+$nsis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+if (-not $nsis) { foreach ($p in @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe")) { if (Test-Path $p) { $nsis = $p; break } } }
+if ($nsis) {
+  & $nsis /V2 "/DVERSION=$Version" "/DSRC=$out" "/DOUT=$root\dist" "$root\installer\grollo.nsi"
+  if ($LASTEXITCODE -ne 0) { throw "Installer fehlgeschlagen" }
+  "Fertig: $root\dist\Grollo-Setup-$Version.exe"
+} else {
+  "Hinweis: NSIS nicht gefunden (https://nsis.sourceforge.io), nur das Zip gebaut."
+}
+Remove-Item $stage -Recurse -Force

@@ -1,4 +1,5 @@
-//! Addon-Daten (Grollo.lua, dazu ForeverXPbar und ForeverDungeonJournal, falls vorhanden) für die Oberfläche: Zugriff + Hinweise.
+//! Addon-Daten (Grollo.lua) für die Oberfläche: Zugriff, eigene Auswertungen (EP pro Stunde, Stufenzeiten) und Hinweise.
+//! Grollo braucht keine anderen Addons: alles, was hier steht, sammelt das Grollo-Addon selbst.
 use crate::character::Equip;
 use crate::lua::{self, Lv};
 use std::path::{Path, PathBuf};
@@ -9,11 +10,8 @@ pub struct SnapData {
     pub file: PathBuf,
     pub mtime: SystemTime,
     pub db: Lv,
-    /// ForeverXPbar: EP pro Stunde (falls vorhanden)
+    /// EP pro Stunde aus den letzten Sitzungen (None auf Maximalstufe oder ohne genug Spielzeit)
     pub xp_rate: Option<f64>,
-    /// ForeverXPbar (ForeverXPBarCharDB) und ForeverDungeonJournal (…CharacterDB), falls vorhanden
-    pub xp: Lv,
-    pub fdj: Lv,
 }
 
 /// Hemd und Wappenrock: rein kosmetisch, zählen nicht als "leer"
@@ -80,17 +78,46 @@ impl SnapData {
                 }
             }
         }
-        let read_sv = |addon: &str, var: &str| -> Lv {
-            std::fs::read_to_string(file.with_file_name(format!("{addon}.lua"))).ok()
-                .and_then(|s| lua::parse_file(&s).remove(var)).unwrap_or(Lv::Nil)
-        };
-        let xp = read_sv("ForeverXPbar", "ForeverXPBarCharDB");
-        let fdj = read_sv("ForeverDungeonJournal", "ForeverDungeonJournalCharacterDB");
-        // ForeverXPBarCharDB.chars["<Name>-<Realm>"].rate – mehrere Einträge möglich, der mit passender Stufe und längster Messung zählt
-        let (name, level) = (db.path("character.name").s().to_string(), db.path("character.level").i());
-        let xp_rate = xp.get("chars").entries().into_iter().filter(|(k, v)| k.starts_with(&name) && v.get("level").i() == level && v.get("rate").n() > 0.0)
-            .max_by(|a, b| a.1.get("secs").n().total_cmp(&b.1.get("secs").n())).map(|(_, v)| v.get("rate").n());
-        Some(SnapData { file: file.to_path_buf(), mtime, db, xp_rate, xp, fdj })
+        let mut sd = SnapData { file: file.to_path_buf(), mtime, db, xp_rate: None };
+        sd.xp_rate = sd.calc_xp_rate();
+        Some(sd)
+    }
+
+    /// Maximalstufe in WoW Forever
+    pub const MAX_LEVEL: i64 = 60;
+    pub fn at_max(&self) -> bool { self.level() >= Self::MAX_LEVEL }
+
+    /// EP, die für eine Stufe nötig waren (das Addon merkt sie sich je Stufe)
+    pub fn xp_max_at(&self, l: i64) -> Option<f64> {
+        let m = self.db.get("xpMaxByLevel");
+        let v = m.get(&l.to_string());
+        if !v.is_nil() { return Some(v.n()); }
+        let a = m.idx((l - 1).max(0) as usize);
+        (!a.is_nil()).then(|| a.n())
+    }
+
+    /// EP-Gewinn einer Sitzung über Stufengrenzen: Rest der Startstufe + volle Zwischenstufen + EP der Endstufe
+    pub fn session_xp(&self, x: &Lv) -> Option<f64> {
+        let (l0, l1, x0, x1) = (x.get("level0").i(), x.get("level").i(), x.get("xp0").n(), x.get("xp").n());
+        if l0 == 0 || l1 == 0 { return None; }
+        if l1 == l0 { return Some((x1 - x0).max(0.0)); }
+        let mut sum = self.xp_max_at(l0)? - x0;
+        for l in l0 + 1..l1 { sum += self.xp_max_at(l)?; }
+        Some(sum + x1)
+    }
+
+    /// EP pro Stunde: die jüngsten Sitzungen (mind. 10 Min.) bis zusammen etwa 3 Stunden
+    fn calc_xp_rate(&self) -> Option<f64> {
+        if self.at_max() { return None; }
+        let (mut xp, mut hrs) = (0.0, 0.0);
+        for x in self.db.get("sessions").arr().iter().rev() {
+            let h = (x.get("stop").n() - x.get("start").n()) / 3600.0;
+            if h < 10.0 / 60.0 { continue; }
+            let Some(g) = self.session_xp(x) else { continue };
+            xp += g; hrs += h;
+            if hrs >= 3.0 { break; }
+        }
+        (hrs >= 0.25 && xp > 0.0).then(|| xp / hrs)
     }
     pub fn changed_on_disk(&self) -> bool { self.file.metadata().and_then(|m| m.modified()).map(|m| m != self.mtime).unwrap_or(false) }
 
@@ -145,6 +172,10 @@ impl SnapData {
         if !old.is_empty() { h.push(("LEISTEN", tf!("Veraltete Ränge auf der Leiste: {}", "Outdated ranks on your bars: {}", old.join(", ")))); }
         let (xp, max) = (self.ch().get("xp").n(), self.ch().get("xpMax").n());
         if let Some(rate) = self.xp_rate { if max > xp { let hrs = (max - xp) / rate; h.push(("LEVEL", tf!("Stufe {} in etwa {} h {:02} min ({:.0} EP pro Stunde)", "Level {} in about {} h {:02} min ({:.0} XP per hour)", self.level() + 1, hrs as i64, ((hrs.fract()) * 60.0) as i64, rate))); } }
+        // Stufe 60: Onyxia-Zugang (Drachenfeuer-Amulett, Item 16309) fehlt noch
+        if self.at_max() && !self.db.get("keys").is_nil() && self.db.get("keys").get("16309").i() == 0 {
+            h.push(("ONYXIA", t!("Onyxia-Zugang fehlt: Drachenfeuer-Amulett über die Questreihe holen (Tab Endgame)", "Onyxia attunement missing: get the Drakefire Amulet via the quest chain (Endgame tab)").to_string()));
+        }
         // nächster Talentpunkt laut Plan (Tab NÄCHSTES)
         if let Some(t) = crate::guide::talent_queue(self).steps.first() {
             let when = if t.level <= self.level() { t!("jetzt verteilbar", "available now").to_string() } else { tf!("ab Stufe {}", "from level {}", t.level) };
@@ -166,4 +197,34 @@ pub fn memo<T: Clone>(slot: &std::sync::Mutex<Option<(String, T)>>, s: &SnapData
     let v = f();
     *g = Some((key, v.clone()));
     v
+}
+
+/// Kurzüberblick über einen Char (für die Übersicht aller Chars)
+#[derive(Clone, Debug)]
+pub struct CharSummary { pub name: String, pub realm: String, pub level: i64, pub class: String, pub class_token: String, pub gold: i64, pub updated: String, pub zone: String }
+
+/// Kurzüberblick für mehrere Addon-Dateien; liest eine Datei nur neu, wenn sie sich geändert hat
+pub fn summaries(files: &[PathBuf]) -> Vec<CharSummary> {
+    use std::collections::HashMap;
+    static CACHE: std::sync::Mutex<Option<HashMap<PathBuf, (SystemTime, Option<CharSummary>)>>> = std::sync::Mutex::new(None);
+    let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = g.get_or_insert_with(HashMap::new);
+    let mut out = vec![];
+    for f in files {
+        let Ok(mt) = f.metadata().and_then(|m| m.modified()) else { continue };
+        let fresh = cache.get(f).is_some_and(|(t, _)| *t == mt);
+        if !fresh {
+            let sum = std::fs::read_to_string(f).ok().and_then(|src| {
+                let mut all = lua::parse_file(&src);
+                let db = all.remove(crate::profile::ADDON_VAR).or_else(|| all.remove(crate::profile::LEGACY_VAR))?;
+                let ch = db.get("character");
+                if ch.is_nil() { return None; }
+                Some(CharSummary { name: ch.get("name").s().into(), realm: ch.get("realm").s().into(), level: ch.get("level").i(), class: ch.get("class").s().into(),
+                    class_token: ch.get("classToken").s().into(), gold: ch.get("moneyCopper").i(), updated: db.get("updated").s().into(), zone: ch.get("zone").s().into() })
+            });
+            cache.insert(f.clone(), (mt, sum));
+        }
+        if let Some((_, Some(s))) = cache.get(f) { out.push(s.clone()); }
+    }
+    out
 }

@@ -151,3 +151,53 @@ printed = {}
 local rawprint = print
 print = function(...) local t = {} for i = 1, select("#", ...) do t[#t+1] = tostring(select(i, ...)) end printed[#printed+1] = table.concat(t, " ") end
 _G.rawprint = rawprint
+-- Endgame / eigene Erfassung
+NOW = 1800000000
+time = function() return NOW end
+tContains = function(t, v) for _, x in ipairs(t) do if x == v then return true end end return false end
+COMBATLOG_XPGAIN_QUEST = "Ihr erhaltet %d Erfahrung."
+FACTIONS = {
+  { name = "Horde", isHeader = true, isCollapsed = false },
+  { name = "Orgrimmar", factionID = 76, reaction = 6, currentReactionThreshold = 9000, nextReactionThreshold = 21000, currentStanding = 12000 },
+  { name = "Classic", isHeader = true, isCollapsed = true },
+}
+FACTIONS_HIDDEN = { { name = "Argentumdämmerung", factionID = 529, reaction = 4, currentReactionThreshold = 0, nextReactionThreshold = 3000, currentStanding = 500 } }
+local function visibleFactions()
+  local out = {}
+  for _, f in ipairs(FACTIONS) do
+    out[#out + 1] = f
+    if f.isHeader and not f.isCollapsed and f.name == "Classic" then for _, h in ipairs(FACTIONS_HIDDEN) do out[#out + 1] = h end end
+  end
+  return out
+end
+C_Reputation = {
+  GetNumFactions = function() return #visibleFactions() end,
+  GetFactionDataByIndex = function(i) return visibleFactions()[i] end,
+  ExpandFactionHeader = function(i) visibleFactions()[i].isCollapsed = false end,
+  CollapseFactionHeader = function(i) visibleFactions()[i].isCollapsed = true end,
+}
+INSTANCE = nil
+IsInInstance = function() if INSTANCE then return true, "party" end return false, "none" end
+GetInstanceInfo = function() if INSTANCE then return INSTANCE, "party", 1, "Normal", 5, 0, false, 389 end return "Kalimdor", "none", 0, "", 0, 0, false, 1 end
+GetNumSavedInstances = function() return 1 end
+GetSavedInstanceInfo = function() return "Onyxias Hort", 123, 86400, 9, true, false, 0, true, 40, "40 Spieler", 1, 1 end
+RequestRaidInfo = function() end
+C_CurrencyInfo = { GetCurrencyListSize = function() return 1 end, GetCurrencyListInfo = function() return { name = "Angelaufener Untermine-Real", quantity = 12, maxQuantity = 250 } end }
+UnitPVPRank = function() return 0 end
+GetPVPRankProgress = function() return 0 end
+GetPVPLifetimeStats = function() return 3 end
+GetItemCount = function(id) if id == 16309 then return 1 end return 0 end
+UnitGUID = function() return "Player-1-1" end
+CLEU = {}
+CombatLogGetCurrentEventInfo = function() return unpack(CLEU) end
+C_MountJournal = {
+  GetMountIDs = function() return { 6, 7, 8 } end,
+  GetMountInfoByID = function(id) return "Reittier" .. id, 500 + id, 1, false, true, 0, id == 6, false, nil, id == 8, id == 6, id end,
+  GetMountInfoExtraByID = function(id) return 1000 + id, "Beschreibung", "|cFFFFD200Händler:|r Ogunaro|nOrgrimmar" end,
+}
+C_PetJournal = {
+  ClearSearchFilter = function() end,
+  GetNumPets = function() return 2, 1 end,
+  GetPetInfoByIndex = function(i) return "BattlePet-" .. i, 40 + i, i == 1, "", 1, false, false, "Haustier" .. i, 2, 1, 7000 + i, "|cFFFFD200Quelle:|r Händler" end,
+  GetDisplayIDByIndex = function(sp) return 9000 + sp end,
+}

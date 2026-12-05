@@ -8,16 +8,22 @@ Was es ist
   noch Addon-Daten.
 
 Einrichten
+  Mit Setup (empfohlen): Grollo-Setup-x.y.z.exe starten, WoW-Ordner
+  bestätigen oder auswählen, fertig. Das Setup installiert App und Addon
+  in einem Rutsch und lädt nichts nach.
+
+  Ohne Setup (Zip):
   1. Zip irgendwo entpacken (z. B. C:\Spiele\Grollo) und grollo.exe starten.
   2. Die App sucht den WoW-Ordner selbst. Findet sie ihn nicht, trägst du
      ihn im Einrichtungsfenster ein.
   3. Dort "Installieren" klicken (kopiert das Addon nach
      _forever_\Interface\AddOns\Grollo; eine alte Vorgängerversion wird
      dabei entfernt).
-  4. Im Spiel einloggen und einmal auf den Grollo-Button an der Minimap
-     klicken. Das speichert die Daten für die App.
-  5. In der App "Neu laden". Ab jetzt aktualisiert sie sich selbst, sobald
-     das Spiel speichert.
+
+  Danach: im Spiel einloggen und einmal auf den Grollo-Button an der
+  Minimap klicken. Das speichert die Daten für die App. Ab jetzt
+  aktualisiert sich die App selbst, sobald das Spiel speichert.
+  Grollo braucht keine anderen Addons.
 
 Das Addon im Spiel
   Minimap-Button
@@ -47,9 +53,9 @@ Hilfe und Updates
 ENGLISH (short)
   Companion app for WoW Forever: your character in 3D plus hints, talent
   plan, upgrades, quests with map, professions and session stats.
-  Read-only. Unzip, run grollo.exe, set the WoW folder if asked, click
-  "Installieren" (installs the Grollo addon), log in and click the Grollo
-  minimap button once, then click "Neu laden". The in-game addon is
-  English on non-German clients (/grollo). The app UI is German for now.
+  Read-only. Run Grollo-Setup-x.y.z.exe, confirm or pick your WoW folder,
+  done (app and addon in one go, no downloads). Or unzip, run grollo.exe
+  and click Install. Log in and click the Grollo minimap button once.
+  App and addon follow your game language (German or English).
 
 Grollo is a fan project and not affiliated with Blizzard Entertainment.

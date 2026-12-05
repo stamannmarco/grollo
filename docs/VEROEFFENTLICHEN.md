@@ -25,8 +25,10 @@
    git tag v0.9.1
    git push --follow-tags
    ```
-3. GitHub Actions baut die exe unter Windows, prüft das Addon und hängt
-   `Grollo-<Version>-windows.zip` an ein neues Release.
+3. GitHub Actions baut die exe unter Windows, prüft das Addon, baut das Setup mit NSIS und hängt
+   `Grollo-Setup-<Version>.exe` und `Grollo-<Version>-windows.zip` an ein neues Release.
+
+Lokal geht das auch: [NSIS](https://nsis.sourceforge.io) installieren, dann `.\pack.ps1`. Ergebnis in `dist\`.
 
 ## 3. Screenshots fürs README
 
@@ -48,5 +50,8 @@ Spendenlinks nur auf der Projektseite, nie im Addon selbst (Blizzard-Richtlinie:
 ## Rechtliches in Kürze
 
 - Spenden für ein kostenloses Fanprojekt sind üblich. Wichtig: nichts verkaufen, keine Funktionen hinter Bezahlung,
-  keine Spendenaufrufe im Spiel, keine Spieldateien ins Repository oder ins Zip.
+  keine Spendenaufrufe im Spiel, keine Spieldateien ins Repository, ins Zip oder ins Setup.
+- Blizzards Rechts-FAQ erlaubt die Nutzung ihrer Inhalte für Fanprojekte nur nicht-kommerziell. Ob freiwillige Spenden
+  dazu passen, sagt die FAQ nicht ausdrücklich. Im Zweifel bei Blizzard nachfragen; das ist keine Rechtsberatung.
+- Screenshots im README zeigen Spielinhalte (Modelle, Kulissen). Das ist bei Fanseiten üblich, bleibt aber Blizzards Material.
 - Der Hinweis „nicht mit Blizzard verbunden“ steht im README und im Infofenster der App.

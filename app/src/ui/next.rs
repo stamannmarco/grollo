@@ -176,7 +176,7 @@ pub fn tab_next(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     sources(ui, t!("Route aus den Berufs-Guides · Kräuter-Skill:", "Route from profession guides · herb skill:"), &[&g::SRC_HERB]);
 
     // ---- EP-Prognose
-    section(ui, t!("EP-Prognose (ForeverXPbar)", "XP forecast (ForeverXPbar)"));
+    section(ui, t!("EP-Prognose", "XP forecast"));
     if let Some(rate) = s.xp_rate {
         let h = (s.ch().get("xpMax").n() - s.ch().get("xp").n()) / rate;
         ui.label(RichText::new(tf!("Stufe {} in {}   ({:.0} EP/h)", "Level {} in {}   ({:.0} XP/h)", lvl + 1, g::dur(h * 3600.0), rate)).color(AMBER));
@@ -192,21 +192,21 @@ pub fn tab_next(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
                 ui.end_row();
             }
         });
-    } else if s.xp.is_nil() { dim(ui, t!("Keine Daten von ForeverXPbar (optionales Addon).", "No data from ForeverXPbar (optional addon).")); }
-    let se = s.xp.get("sess");
-    if !se.get("xp").is_nil() {
-        ui.label(RichText::new(tf!("Letzte Sitzung: {} EP · {} Kills · {} Quests · {}", "Last session: {} XP · {} kills · {} quests · {}", se.get("xp").i(), se.get("kills").i(), se.get("quests").i(), money(se.get("gold").i()))).color(DIM));
-        let ins = se.get("ins");
-        if !ins.is_nil() {
-            ui.label(RichText::new(tf!("Zeit {} ({} aktiv · {} untätig · {} Reisen)", "Time {} ({} active · {} idle · {} travel)", g::dur(ins.get("total").n()), g::dur(ins.get("active").n()), g::dur(ins.get("idle").n()), g::dur(ins.get("travel").n()))).color(DIM));
-        }
+    } else if s.xp_rate.is_none() { dim(ui, t!("Noch zu wenig Spielzeit gemessen. Grollo zählt ab jetzt die Zeit je Stufe und die EP pro Stunde selbst.", "Not enough play time measured yet. From now on Grollo tracks time per level and XP per hour itself.")); }
+    let sessions = s.db.get("sessions").arr();
+    if let Some(se) = sessions.last() {
+        let secs = se.get("stop").n() - se.get("start").n();
+        let gold = se.get("money").i() - se.get("money0").i();
+        ui.label(RichText::new(tf!("Letzte Sitzung: {} · {} EP · {} Kills · {} Quests · {} Tode · Gold {}{}", "Last session: {} · {} XP · {} kills · {} quests · {} deaths · gold {}{}",
+            g::dur(secs), s.session_xp(se).unwrap_or(0.0) as i64, se.get("kills").i(), se.get("quests").i(), se.get("deaths").i(),
+            if gold < 0 { "−" } else { "+" }, money(gold.abs()))).color(DIM));
     }
 
     // ---- Dungeon-Planer
     section(ui, &tf!("Dungeon-Planer (Stufe {} bis {})", "Dungeon planner (level {} to {})", lvl - 1, lvl + 5));
     egui::Grid::new("dplan").num_columns(3).show(ui, |ui| {
         for &(de, en, lo, hi, neu, zone) in g::DUNGEONS.iter().filter(|d| d.3 >= lvl - 1 && d.2 <= lvl + 5) {
-            let n = g::dungeon_runs(s, en);
+            let n = g::dungeon_runs(s, de, en);
             let col = if lvl < lo { YEL } else if lvl <= hi { GREEN } else { DIM };
             let pos = (((lvl - lo) as f64 / (hi - lo).max(1) as f64).clamp(0.0, 1.0) * 8.0).round() as usize;
             let done = if n > 1 { format!(" ✓{n}×") } else if n == 1 { " ✓".into() } else { String::new() };
@@ -250,14 +250,20 @@ pub fn tab_next(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     if any { ui.label(RichText::new(t!("Quest- und NPC-Namen auf Englisch wie in der Quelle · laut Quelle weitgehend wie in Classic", "Quest and NPC names as in the source · per source largely the same as in Classic")).color(DIM).small()); }
 
     // ---- Dungeon-Statistik
-    section(ui, "Dungeons (ForeverDungeonJournal)");
+    dungeon_stats_section(ui, s);
+}
+
+/// Eigene Lauf-Statistik (Dungeons und Raids), auch im Endgame-Tab
+pub fn dungeon_stats_section(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
+    section(ui, t!("Deine Dungeon- und Raid-Läufe", "Your dungeon and raid runs"));
     let ds = g::dungeon_stats(s);
-    if ds.is_empty() { dim(ui, if s.fdj.is_nil() { t!("Keine Daten von ForeverDungeonJournal (optionales Addon).", "No data from ForeverDungeonJournal (optional addon).") } else { t!("Noch keine Dungeons.", "No dungeons yet.") }); }
+    if ds.is_empty() { dim(ui, t!("Noch keine Läufe. Grollo zählt ab jetzt jeden Dungeon- und Raidbesuch mit (Dauer, Kills, Bosse, EP, Gold, Tode).", "No runs yet. From now on Grollo records every dungeon and raid visit (time, kills, bosses, XP, gold, deaths).")); }
     egui::Grid::new("dstat").num_columns(2).show(ui, |ui| {
         for d in ds {
             let avg = if d.runs > 0 { format!(" · Ø {}", g::dur(d.secs / d.runs as f64)) } else { String::new() };
-            ui.label(RichText::new(&d.name).color(TEXT))
-                .on_hover_text(tf!("Läufe: {}\nKills: {} · EP: {}\nTode: {}\n\nBosse ({}):\n{}", "Runs: {}\nKills: {} · XP: {}\nDeaths: {}\n\nBosses ({}):\n{}", d.runs, d.kills, d.xp, d.deaths, d.bosses.len(), d.bosses.join("\n")));
+            ui.label(RichText::new(&d.name).color(if d.raid { AMBER } else { TEXT }))
+                .on_hover_text(tf!("Läufe: {}\nKills: {} · EP: {} · Gold: {}\nTode: {}\n\nBosse ({}):\n{}", "Runs: {}\nKills: {} · XP: {} · gold: {}\nDeaths: {}\n\nBosses ({}):\n{}",
+                    d.runs, d.kills, d.xp, money(d.gold), d.deaths, d.bosses.len(), d.bosses.join("\n")));
             ui.label(RichText::new(tf!("{}× · {} Bosse · {} Tode{avg}", "{}× · {} bosses · {} deaths{avg}", d.runs, d.bosses.len(), d.deaths)).color(DIM));
             ui.end_row();
         }

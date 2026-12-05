@@ -8,6 +8,8 @@ use grollo::lua::Lv;
 use grollo::snapdata::{money, rank_num};
 use grollo::{t, tf};
 mod next;
+mod endgame;
+mod collection;
 use next::{diff_col, tab_next};
 
 // ------------------------------------------------------------------ Farben
@@ -43,18 +45,18 @@ const REPO_URL: Option<&str> = option_env!("GROLLO_REPO_URL");
 const DONATE_URL: Option<&str> = option_env!("GROLLO_DONATE_URL");
 
 #[derive(PartialEq, Clone, Copy)]
-pub enum Tab { Uebersicht, Naechstes, Inventar, Talente, Berufe, Zauber, Quests, Karte, Lehrer, Leisten, Verlauf, Aussehen }
-const TABS: [(Tab, &str, &str); 12] = [(Tab::Uebersicht, "Übersicht", "Overview"), (Tab::Naechstes, "Als Nächstes", "Next up"), (Tab::Inventar, "Inventar", "Inventory"),
+pub enum Tab { Uebersicht, Naechstes, Inventar, Talente, Berufe, Zauber, Quests, Karte, Lehrer, Leisten, Verlauf, Aussehen, Endgame, Sammlung }
+const TABS: [(Tab, &str, &str); 14] = [(Tab::Uebersicht, "Übersicht", "Overview"), (Tab::Naechstes, "Als Nächstes", "Next up"), (Tab::Inventar, "Inventar", "Inventory"),
     (Tab::Talente, "Talente", "Talents"), (Tab::Berufe, "Berufe", "Professions"), (Tab::Zauber, "Zauber", "Spells"), (Tab::Quests, "Quests", "Quests"),
     (Tab::Karte, "Karte", "Map"), (Tab::Lehrer, "Lehrer", "Trainers"), (Tab::Leisten, "Leisten", "Action bars"), (Tab::Verlauf, "Verlauf", "History"),
-    (Tab::Aussehen, "Aussehen", "Appearance")];
+    (Tab::Aussehen, "Aussehen", "Appearance"), (Tab::Endgame, "Endgame", "Endgame"), (Tab::Sammlung, "Sammlung", "Collection")];
 impl Tab {
     /// Tab aus einem Kurznamen (Testhilfe GROLLO_TAB)
     pub fn from_key(k: &str) -> Tab {
         match k {
             "inventar" => Tab::Inventar, "karte" => Tab::Karte, "talente" => Tab::Talente, "berufe" => Tab::Berufe, "zauber" => Tab::Zauber,
             "quests" => Tab::Quests, "lehrer" => Tab::Lehrer, "leisten" => Tab::Leisten, "verlauf" => Tab::Verlauf, "aussehen" => Tab::Aussehen,
-            "naechstes" => Tab::Naechstes, _ => Tab::Uebersicht,
+            "naechstes" => Tab::Naechstes, "endgame" => Tab::Endgame, "sammlung" => Tab::Sammlung, _ => Tab::Uebersicht,
         }
     }
 }
@@ -95,6 +97,10 @@ pub struct UiState {
     pub about_open: bool,
     /// Sprache im Infofenster umgestellt: Funk-Texte neu bauen
     pub lang_changed: bool,
+    /// Kulisse im Infofenster umgestellt: Szene neu aufbauen
+    pub scene_changed: bool,
+    /// Suchtext im Tab Sammlung
+    pub coll_filter: String,
     logo: Option<egui::TextureHandle>,
 }
 impl Default for UiState {
@@ -103,7 +109,7 @@ impl Default for UiState {
             talking: false, anim_request: None, anims_open: true, history: vec![], loading: None,
             saved_w: std::fs::read_to_string(ui_file()).ok().and_then(|s| s.trim().strip_prefix("panel=").and_then(|v| v.parse().ok())),
             talent_input: String::new(), talent_msg: String::new(), map_sel: None, map_tex: None, setup_path: String::new(), setup_msg: String::new(),
-            retry: false, addon_ver: None, reloaded_at: None, about_open: false, lang_changed: false, logo: None }
+            retry: false, addon_ver: None, reloaded_at: None, about_open: false, lang_changed: false, scene_changed: false, coll_filter: String::new(), logo: None }
     }
 }
 fn ui_file() -> std::path::PathBuf { grollo::profile::data_dir().join("ui.txt") }
@@ -236,6 +242,7 @@ fn tag_style(tag: &str) -> (String, Color32) {
             // Tipp-Regeln: englisches Etikett, falls bekannt, sonst "DÄMON" -> "Dämon"
             if grollo::i18n::en() {
                 let en = match other { "DÄMON" => "Demon", "REITEN" => "Riding", "SPAREN" => "Savings", "SCHLAFSACK" => "Sleeping bag", "KLASSE" => "Class",
+                    "WOCHE" => "Weekly", "ONYXIA" => "Onyxia", "LEGACY" => "Legacy",
                     "LEHRER" => "Trainer", "QUESTLOG" => "Quest log", "BERUF" => "Profession", _ => "" };
                 if !en.is_empty() { return (en.into(), CYAN); }
             }
@@ -286,6 +293,26 @@ fn xp_bar(ui: &mut egui::Ui, xp: f64, max: f64, rested: f64) {
     p.rect_stroke(rect, 4.0, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     p.text(rect.center(), egui::Align2::CENTER_CENTER, tf!("{:.0} / {:.0} EP  ·  {:.1} %", "{:.0} / {:.0} XP  ·  {:.1} %", xp, max, xp / max * 100.0), semibold(11.5), Color32::from_rgb(235, 232, 225));
     if rested > 0.0 { resp.on_hover_text(tf!("Erholt: {:.0} EP (doppelte EP für Kills, bis der Vorrat leer ist)", "Rested: {:.0} XP (double XP from kills until it runs out)", rested)); }
+}
+/// Auf Stufe 60: statt EP der Goldgewinn der letzten sieben Tage
+fn max_bar(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
+    let w = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 18.0), egui::Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 4.0, Color32::from_rgb(58, 44, 18));
+    p.rect_stroke(rect, 4.0, Stroke::new(1.0, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    let week = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) - 7 * 86400;
+    let gold: i64 = s.db.get("sessions").arr().iter().filter(|x| x.get("start").i() >= week).map(|x| x.get("money").i() - x.get("money0").i()).sum();
+    let txt = tf!("Stufe 60 · Gold in 7 Tagen {}{}", "Level 60 · gold in 7 days {}{}", if gold < 0 { "−" } else { "+" }, money(gold.abs()));
+    p.text(rect.center(), egui::Align2::CENTER_CENTER, txt, semibold(11.5), GOLD);
+}
+/// Linksbündige Zelle fester Breite (lange Namen werden gekürzt)
+fn cell(ui: &mut egui::Ui, w: f32, text: RichText) -> egui::Response {
+    ui.allocate_ui_with_layout(egui::vec2(w, 16.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.add(egui::Label::new(text).truncate())
+    }).inner
 }
 fn hours_minutes(h: f64) -> String { format!("{}:{:02}", h as i64, (h.fract() * 60.0) as i64) }
 fn pct(v: f64) -> String { if grollo::i18n::en() { format!("{v:.1} %") } else { format!("{v:.1} %").replace('.', ",") } }
@@ -375,11 +402,19 @@ fn about_window(ctx: &egui::Context, st: &mut UiState) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("Sprache", "Language")).color(DIM));
                 let mut en = grollo::i18n::en();
-                if ui.selectable_value(&mut en, false, "Deutsch").clicked() || ui.selectable_value(&mut en, true, "English").clicked() {
+                let a = ui.selectable_value(&mut en, false, "Deutsch").clicked();
+                let b = ui.selectable_value(&mut en, true, "English").clicked();
+                if a || b {
                     grollo::i18n::choose(en);
                     st.lang_changed = true;
                 }
             });
+            // Kulisse: Szene der Charakterauswahl oder eigene, schlichte Kulisse
+            let mut glue = grollo::profile::config_get("scene").as_deref() != Some("0");
+            if ui.checkbox(&mut glue, t!("Kulisse wie in der Charakterauswahl", "Character select backdrop")).changed() {
+                grollo::profile::config_set("scene", if glue { "1" } else { "0" });
+                st.scene_changed = true;
+            }
             ui.add_space(4.0);
             if let Some(u) = REPO_URL { ui.hyperlink_to(t!("Projektseite, Updates und Fehlermeldungen", "Project page, updates and bug reports"), u); }
             if let Some(u) = DONATE_URL { ui.hyperlink_to(t!("☕ Die Entwicklung unterstützen", "☕ Support development"), u); }
@@ -398,6 +433,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
     let mut barber_change: Option<(u32, u32)> = None;
     let mut switch: Option<usize> = None;
     let mut tryon_change: Option<Option<(String, u32, String)>> = None;
+    let mut preview_change: Option<Option<(u32, bool)>> = None;
     if st.about_open { about_window(ctx, &mut st); }
     let Some(mut be) = be else {
         // Ladebildschirm: Kulisse, Kreis und Funken laufen schon, darüber Logo und Status
@@ -487,7 +523,8 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
             let zone = ch_lv.get("zone").s();
             let sub = ch_lv.get("subzone").s();
             let place = match (zone.is_empty(), sub.is_empty() || sub == zone) { (true, _) => String::new(), (false, true) => zone.to_string(), (false, false) => format!("{zone} · {sub}") };
-            if !place.is_empty() { ui.label(RichText::new(format!("📍 {place}")).color(DIM)); }
+            // lange Ortsnamen kürzen, sonst drückt die Zeile die Seitenleiste breiter
+            if !place.is_empty() { let w = (ui.available_width() - 240.0).max(80.0); cell(ui, w, RichText::new(format!("📍 {place}")).color(DIM)).on_hover_text(&place); }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Stand der Daten (Dateizeit): grün aufblinkend, wenn gerade neu geladen
                 let fresh = st.reloaded_at.is_some_and(|t| t.elapsed().as_secs_f32() < 4.0);
@@ -498,7 +535,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| money_rich(ui, ch_lv.get("moneyCopper").i()));
             });
         });
-        xp_bar(ui, ch_lv.get("xp").n(), ch_lv.get("xpMax").n().max(1.0), ch_lv.get("restedXP").n());
+        if snap.at_max() { max_bar(ui, snap); } else { xp_bar(ui, ch_lv.get("xp").n(), ch_lv.get("xpMax").n().max(1.0), ch_lv.get("restedXP").n()); }
         // Hinweise unter dem Kopf: Addon-Update, Anprobe, fehlende 3D-Daten
         if let Some((have, ship, legacy)) = &addon_update {
             egui::Frame::new().fill(GOLD.gamma_multiply(0.10)).stroke(Stroke::new(1.0, GOLD_DIM)).corner_radius(6).inner_margin(6.0).show(ui, |ui| {
@@ -560,6 +597,15 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                 Tab::Verlauf => tab_history(ui, snap, &st.history),
                 Tab::Aussehen => { barber_change = tab_barber(ui, &be.opts, &be.look.choices); }
                 Tab::Naechstes => tab_next(ui, snap),
+                Tab::Sammlung => {
+                    let mut filter = std::mem::take(&mut st.coll_filter);
+                    collection::tab_collection(ui, snap, &mut filter, be.preview, be.gfx_error.is_none(), &mut preview_change);
+                    st.coll_filter = filter;
+                }
+                Tab::Endgame => {
+                    let files: Vec<std::path::PathBuf> = be.chars.iter().map(|c| c.file.clone()).collect();
+                    endgame::tab_endgame(ui, snap, &grollo::snapdata::summaries(&files));
+                }
             }
             ui.add_space(12.0);
         });
@@ -570,8 +616,10 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
     if !ctx.input(|i| i.pointer.any_down()) && (st.panel_w - want_w).abs() > 2.0 { st.saved_w = Some(st.panel_w); save_ui_width(st.panel_w); }
     if open_about { st.about_open = true; }
     if st.lang_changed { st.lang_changed = false; st.funk_lines = crate::funk_lines(&be.snap); st.funk_idx = 0; st.funk_pos = 1e9; }
+    if st.scene_changed { st.scene_changed = false; be.dirty = true; }
     if let Some((o, c)) = barber_change { be.look.choices.insert(o, c); crate::save_look(&be.look.choices); be.dirty = true; }
     if let Some(t) = tryon_change { be.tryon = t; be.dirty = true; }
+    if let Some(p) = preview_change { be.preview = p; be.dirty = true; }
     if install_addon {
         st.setup_msg = match grollo::profile::install_addon(&be.wow) { Ok(m) => tf!("{m}. Ein neu installiertes Addon erkennt WoW erst nach einem Neustart des Spiels, ein Update schon nach dem Neuladen der Oberfläche.", "{m}. WoW only detects a newly installed addon after restarting the game, an update after reloading the interface."), Err(e) => format!("Addon: {e}") };
         st.addon_ver = None;
@@ -891,7 +939,7 @@ fn tab_professions(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     for sk in s.db.get("skills").arr() {
         let (r, m) = (sk.get("rank").n(), sk.get("max").n().max(1.0));
         ui.horizontal(|ui| {
-            ui.add_sized([150.0, 18.0], egui::Label::new(RichText::new(sk.get("name").s()).color(TEXT)).truncate());
+            cell(ui, 150.0, RichText::new(sk.get("name").s()).color(TEXT));
             mini_bar(ui, (r / m) as f32, (ui.available_width() - 80.0).max(60.0), if r >= m { GOLD } else { Color32::from_rgb(120, 150, 210) });
             ui.label(RichText::new(format!("{r:.0}/{m:.0}")).color(DIM));
         });
@@ -1096,23 +1144,15 @@ fn sessions_section(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     let list = s.db.get("sessions").arr();
     section(ui, &tf!("Sitzungen ({})", "Sessions ({})", list.len()));
     if list.is_empty() { dim(ui, t!("Noch keine Sitzungen. Sie kommen ab dem nächsten Einloggen.", "No sessions yet. They start with your next login.")); return; }
-    let xpmax = s.db.get("xpMaxByLevel");
-    // Stufen 1..n landen im Array-Teil, lückenhafte im Map-Teil
-    let xm = |l: i64| -> Option<f64> { let m = xpmax.get(&l.to_string()); if !m.is_nil() { return Some(m.n()); } let a = xpmax.idx((l - 1).max(0) as usize); if a.is_nil() { None } else { Some(a.n()) } };
-    // EP-Gewinn über Stufengrenzen: Rest der Startstufe + volle Zwischenstufen + EP der Endstufe
-    let gained = |x: &grollo::lua::Lv| -> Option<f64> {
-        let (l0, l1, x0, x1) = (x.get("level0").i(), x.get("level").i(), x.get("xp0").n(), x.get("xp").n());
-        if l1 == l0 { return Some(x1 - x0); }
-        let mut sum = xm(l0)? - x0;
-        for l in l0 + 1..l1 { sum += xm(l)?; }
-        Some(sum + x1)
-    };
+    let gained = |x: &grollo::lua::Lv| s.session_xp(x);
+    // auf Maximalstufe zählt Gold statt EP
+    let gold_mode = s.at_max();
     let rows: Vec<(i64, f64, i64, i64, Option<f64>, i64)> = list.iter().rev().take(25).map(|x| {
         let (a, b) = (x.get("start").i(), x.get("stop").i());
         (a, ((b - a) as f64 / 3600.0).max(0.0), x.get("level0").i(), x.get("level").i(), gained(x), x.get("money").i() - x.get("money0").i())
     }).collect();
     // Balken: EP pro Stunde je Sitzung (älteste links)
-    let rates: Vec<f64> = rows.iter().rev().map(|r| if r.1 > 0.05 { r.4.unwrap_or(0.0) / r.1 } else { 0.0 }).collect();
+    let rates: Vec<f64> = rows.iter().rev().map(|r| if r.1 > 0.05 { if gold_mode { (r.5 as f64 / 10000.0).max(0.0) / r.1 } else { r.4.unwrap_or(0.0) / r.1 } } else { 0.0 }).collect();
     let maxr = rates.iter().cloned().fold(1.0, f64::max);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width().min(560.0), 80.0), egui::Sense::hover());
     let p = ui.painter();
@@ -1123,7 +1163,8 @@ fn sessions_section(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
         let h = (*r / maxr) as f32 * (inner.height() - 16.0);
         p.rect_filled(egui::Rect::from_min_max(egui::pos2(inner.left() + i as f32 * w + 1.5, inner.bottom() - h), egui::pos2(inner.left() + (i + 1) as f32 * w - 1.5, inner.bottom())), 2.0, GOLD.gamma_multiply(0.8));
     }
-    p.text(inner.left_top(), egui::Align2::LEFT_TOP, tf!("EP pro Stunde je Sitzung · beste {:.0}", "XP per hour by session · best {:.0}", maxr), FontId::proportional(11.0), DIM);
+    let title = if gold_mode { tf!("Gold pro Stunde je Sitzung · beste {:.0}g", "Gold per hour by session · best {:.0}g", maxr) } else { tf!("EP pro Stunde je Sitzung · beste {:.0}", "XP per hour by session · best {:.0}", maxr) };
+    p.text(inner.left_top(), egui::Align2::LEFT_TOP, title, FontId::proportional(11.0), DIM);
     egui::Grid::new("sess").num_columns(5).striped(true).spacing([12.0, 3.0]).show(ui, |ui| {
         let heads = if grollo::i18n::en() { ["Start", "Duration", "Level", "XP (per hour)", "Gold"] } else { ["Beginn", "Dauer", "Stufe", "EP (pro Std.)", "Gold"] };
         for h in heads { ui.label(RichText::new(h).color(DIM).small()); }

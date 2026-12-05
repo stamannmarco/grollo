@@ -57,7 +57,7 @@ pub const PROF_GUIDE: &[ProfGuide] = &[
 impl ProfGuide { pub fn next_ranks(&self, max: i64) -> impl Iterator<Item = &RankStep> { self.ranks.iter().filter(move |r| (r.when)(max)) } }
 pub fn guide_for(prof: &str) -> Option<&'static ProfGuide> { PROF_GUIDE.iter().find(|g| g.prof == prof) }
 
-/// (deutsch, englisch = Name im ForeverDungeonJournal, von, bis, neu in Forever, Ort)
+/// (deutsch, englischer Name, von, bis, neu in Forever, Ort)
 pub const DUNGEONS: &[(&str, &str, i64, i64, bool, &str)] = &[
     ("Ragefireabgrund", "Ragefire Chasm", 13, 18, false, "Orgrimmar"), ("Halle der Thanen", "The Hall of Thanes", 13, 20, true, "Eisenschmiede (Allianz-Gebiet)"),
     ("Ruinen von Lordaeron", "Ruins of Lordaeron", 15, 22, true, "Tirisfal"), ("Höhlen des Wehklagens", "Wailing Caverns", 15, 24, false, "Brachland"),
@@ -271,47 +271,35 @@ pub fn boosters(s: &SnapData) -> Boosters {
     Boosters { rested: s.ch().get("restedXP").i(), food, bank_food, cookable, sleeping_bag: s.bag_items().iter().any(|it| it.get("name").s().contains("Schlafsack")) }
 }
 
-/// Spielzeit pro Stufe (ForeverXPbar records): (Stufe, Sekunden, läuft noch)
+/// Spielzeit pro Stufe (das Addon zählt sie selbst): (Stufe, Sekunden, läuft noch); die letzten 8 Stufen
 pub fn level_times(s: &SnapData) -> Vec<(i64, f64, bool)> {
-    let chars = s.xp.path("records.chars");
-    let rec = chars.entries().into_iter().map(|(_, v)| v).max_by_key(|v| v.get("stamp").i());
-    let Some(rec) = rec else { return vec![] };
-    let times = rec.get("times");
-    let mut lv: Vec<(i64, f64)> = times.entries().into_iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.n()))).collect();
-    for (k, v) in times.arr().iter().enumerate() { lv.push((k as i64 + 1, v.n())); }
+    let t = s.db.get("levelSecs");
+    let mut lv: Vec<(i64, f64)> = t.entries().into_iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.n()))).collect();
+    for (k, v) in t.arr().iter().enumerate() { if !v.is_nil() { lv.push((k as i64 + 1, v.n())); } }
     lv.sort_by_key(|x| x.0);
-    let at = |l: i64| lv.iter().find(|x| x.0 == l).map(|x| x.1);
-    let mut rows: Vec<(i64, f64, bool)> = lv.iter().filter_map(|&(l, t)| {
-        let end = at(l + 1).or_else(|| (l == rec.get("levelTimerLevel").i()).then(|| rec.get("elapsed").n()))?;
-        Some((l, end - t, at(l + 1).is_none()))
-    }).filter(|r| r.1 > 0.0).collect();
+    lv.dedup_by_key(|x| x.0);
+    let cur = s.level();
+    let mut rows: Vec<(i64, f64, bool)> = lv.into_iter().filter(|r| r.1 > 30.0).map(|(l, t)| (l, t, l == cur && !s.at_max())).collect();
     if rows.len() > 8 { rows.drain(..rows.len() - 8); }
     rows
 }
 
-pub struct DungeonStat { pub name: String, pub runs: i64, pub deaths: i64, pub xp: i64, pub kills: i64, pub secs: f64, pub bosses: Vec<String> }
-/// Statistik aus ForeverDungeonJournal (Läufe, Tode, EP, Dauer, Bosse)
+pub struct DungeonStat { pub name: String, pub runs: i64, pub deaths: i64, pub xp: i64, pub kills: i64, pub secs: f64, pub gold: i64, pub bosses: Vec<String>, pub raid: bool }
+/// Eigene Lauf-Statistik des Addons (Läufe, Tode, EP, Gold, Dauer, Bosse) je Instanz
 pub fn dungeon_stats(s: &SnapData) -> Vec<DungeonStat> {
-    let mut agg: BTreeMap<String, DungeonStat> = BTreeMap::new();
-    let new = |n: &str| DungeonStat { name: n.to_string(), runs: 0, deaths: 0, xp: 0, kills: 0, secs: 0.0, bosses: vec![] };
-    for r in s.fdj.path("runLog.runs").items() {
-        let d = r.get("dungeon").s();
-        if d.is_empty() { continue; }
-        let k = r.get("kills").arr();
-        let t0 = k.iter().map(|x| x.get("t").n()).filter(|&t| t > 0.0).fold(f64::INFINITY, f64::min);
-        let t1 = [r.get("finalKill").n(), r.get("lastSeen").n()].into_iter().find(|&t| t > 0.0).unwrap_or(t0);
-        let a = agg.entry(d.to_string()).or_insert_with(|| new(d));
-        a.runs += 1; a.deaths += r.get("deathTimes").items().len() as i64;
-        a.xp += k.iter().map(|x| x.get("x").i()).sum::<i64>(); a.kills += k.len() as i64;
-        if t0.is_finite() { a.secs += (t1 - t0).max(0.0); }
-    }
-    for (d, _) in s.fdj.get("rpgKills").entries() { agg.entry(d.to_string()).or_insert_with(|| new(d)); }
-    for (d, b) in s.fdj.get("rpgBosses").entries() {
-        if let Some(a) = agg.get_mut(d) { a.bosses = b.entries().into_iter().map(|(k, _)| k).filter(|k| !k.chars().all(|c| c.is_ascii_digit())).map(String::from).collect(); }
-    }
-    agg.into_values().collect()
+    let mut out: Vec<DungeonStat> = s.db.get("dungeons").entries().into_iter().map(|(name, d)| {
+        let mut bosses: Vec<String> = d.get("bosses").entries().into_iter().map(|(k, _)| k.to_string()).collect();
+        bosses.sort();
+        DungeonStat { name: name.to_string(), runs: d.get("runs").i(), deaths: d.get("deaths").i(), xp: d.get("xp").i(), kills: d.get("kills").i(),
+            secs: d.get("secs").n(), gold: d.get("gold").i(), bosses, raid: d.get("raid").b() }
+    }).collect();
+    out.sort_by(|a, b| b.runs.cmp(&a.runs).then(a.name.cmp(&b.name)));
+    out
 }
-pub fn dungeon_runs(s: &SnapData, en: &str) -> i64 { s.fdj.path("runLog.runs").items().iter().filter(|r| r.get("dungeon").s() == en).count() as i64 }
+/// Wie oft ein Dungeon gelaufen wurde (Name in Spielsprache, deutsch oder englisch)
+pub fn dungeon_runs(s: &SnapData, de: &str, en: &str) -> i64 {
+    s.db.get("dungeons").entries().into_iter().filter(|(k, _)| k.eq_ignore_ascii_case(de) || k.eq_ignore_ascii_case(en)).map(|(_, d)| d.get("runs").i()).sum()
+}
 
 pub fn dur(secs: f64) -> String {
     let s = secs.max(0.0).round() as i64;

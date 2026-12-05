@@ -51,6 +51,12 @@ pub struct Track<T> { pub interp: u16, pub global_seq: i16, pub per_seq: Vec<(Ve
 pub struct Bone { pub key_id: i32, pub flags: u32, pub parent: i16, pub pivot: [f32; 3], pub trans: Track<[f32; 3]>, pub rot: Track<[f32; 4]>, pub scale: Track<[f32; 3]> }
 #[derive(Clone, Debug)]
 pub struct Attachment { pub id: u32, pub bone: u16, pub pos: [f32; 3] }
+/// Kamera im Modell (Glue-Szenen der Charakterauswahl): Position und Ziel in Modellkoordinaten, Öffnungswinkel in Bogenmaß
+#[derive(Clone, Debug)]
+pub struct Camera { pub pos: [f32; 3], pub target: [f32; 3], pub fov: f32, pub near: f32, pub far: f32 }
+/// Licht im Modell: 0 gerichtet, 1 Punkt; Farben als erster Wert der Spur, mit Intensität verrechnet
+#[derive(Clone, Debug)]
+pub struct Light { pub kind: u16, pub bone: i16, pub pos: [f32; 3], pub ambient: [f32; 3], pub diffuse: [f32; 3] }
 
 pub struct Model {
     pub version: u32,
@@ -65,6 +71,12 @@ pub struct Model {
     pub texture_lookup: Vec<u16>,
     pub attachments: Vec<Attachment>,
     pub attachment_lookup: Vec<i16>,
+    /// Farbe/Deckkraft je Farbeintrag (erster Wert der ersten Sequenz) und Textur-Gewichte; über Batch.color bzw. Batch.weight
+    pub colors: Vec<[f32; 4]>,
+    pub tex_weights: Vec<f32>,
+    pub weight_lookup: Vec<u16>,
+    pub cameras: Vec<Camera>,
+    pub lights: Vec<Light>,
     pub skin_fdids: Vec<u32>,
     pub texture_fdids: Vec<u32>,
     pub anim_fdids: Vec<(u16, u16, u32)>,
@@ -139,7 +151,37 @@ impl Model {
         let attachment_lookup = r.items(r.arr(248), 2)?.into_iter().map(|o| r.i16(o)).collect();
         let u32s = |c: &[u8]| c.chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect::<Vec<_>>();
         let global_loops = r.items(r.arr(20), 4)?.into_iter().map(|o| r.u32(o)).collect();
+        let none = |_: usize| -> Option<&[u8]> { None };
+        let fixed16 = |r: &R, o: usize| r.i16(o) as f32 / 32767.0;
+        let f32v = |r: &R, o: usize| r.f32(o);
+        let first = |t: &Track<f32>, def: f32| t.per_seq.iter().find_map(|(_, v)| v.first().copied()).unwrap_or(def);
+        let first3 = |t: &Track<[f32; 3]>, def: [f32; 3]| t.per_seq.iter().find_map(|(_, v)| v.first().copied()).unwrap_or(def);
+        let colors = r.items(r.arr(0x48), 40).unwrap_or_default().into_iter().map(|o| {
+            let c = first3(&track(&r, o, 12, &v3, &none), [1.0, 1.0, 1.0]);
+            let a = first(&track(&r, o + 20, 2, &fixed16, &none), 1.0);
+            [c[0], c[1], c[2], a]
+        }).collect();
+        let tex_weights = r.items(r.arr(0x58), 20).unwrap_or_default().into_iter().map(|o| first(&track(&r, o, 2, &fixed16, &none), 1.0)).collect();
+        let weight_lookup = r.items(r.arr(0x90), 2).unwrap_or_default().into_iter().map(|o| r.u16(o)).collect();
+        // Kamera: Grundposition + erster Wert der Spur (Spline-Schlüssel: Wert, Tangente rein, Tangente raus)
+        let spline3 = |r: &R, o: usize| r.v3(o);
+        let spline1 = |r: &R, o: usize| r.f32(o);
+        let cameras = r.items(r.arr(0x110), 116).unwrap_or_default().into_iter().map(|o| {
+            let add = |a: [f32; 3], b: [f32; 3]| [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+            let p = first3(&track(&r, o + 12, 36, &spline3, &none), [0.0; 3]);
+            let t = first3(&track(&r, o + 44, 36, &spline3, &none), [0.0; 3]);
+            let fov = first(&track(&r, o + 96, 12, &spline1, &none), 0.95);
+            Camera { pos: add(r.v3(o + 32), p), target: add(r.v3(o + 64), t), fov, near: r.f32(o + 8), far: r.f32(o + 4) }
+        }).collect();
+        let lights = r.items(r.arr(0x108), 156).unwrap_or_default().into_iter().map(|o| {
+            let amb = first3(&track(&r, o + 16, 12, &v3, &none), [0.0; 3]);
+            let ai = first(&track(&r, o + 36, 4, &f32v, &none), 0.0);
+            let dif = first3(&track(&r, o + 56, 12, &v3, &none), [0.0; 3]);
+            let di = first(&track(&r, o + 76, 4, &f32v, &none), 0.0);
+            Light { kind: r.u16(o), bone: r.i16(o + 2), pos: r.v3(o + 4), ambient: amb.map(|c| c * ai), diffuse: dif.map(|c| c * di) }
+        }).collect();
         let mut m = Model { version, name, global_loops, sequences, bones, vertices, textures, materials, bone_lookup, texture_lookup, attachments, attachment_lookup,
+            colors, tex_weights, weight_lookup, cameras, lights,
             skin_fdids: vec![], texture_fdids: vec![], anim_fdids: vec![], skel_fdid: None, bone_fdids: vec![] };
         for (mg, c) in cs {
             match &mg {
@@ -158,7 +200,7 @@ impl Model {
 #[derive(Clone, Debug)]
 pub struct Submesh { pub id: u16, pub vstart: u32, pub vcount: u16, pub istart: u32, pub icount: u32, pub bone_combo: u16, pub center: [f32; 3] }
 #[derive(Clone, Debug)]
-pub struct Batch { pub flags: u8, pub priority: i8, pub shader: u16, pub submesh: u16, pub material: u16, pub tex_count: u16, pub tex_combo: u16, pub color: i16, pub layer: u16 }
+pub struct Batch { pub flags: u8, pub priority: i8, pub shader: u16, pub submesh: u16, pub material: u16, pub tex_count: u16, pub tex_combo: u16, pub color: i16, pub layer: u16, pub weight: u16 }
 pub struct Skin { pub vertices: Vec<u16>, pub indices: Vec<u16>, pub submeshes: Vec<Submesh>, pub batches: Vec<Batch> }
 
 impl Skin {
@@ -174,7 +216,7 @@ impl Skin {
         }).collect();
         let batches = r.items(r.arr(36), 24)?.into_iter().map(|o| Batch {
             flags: r.u8(o), priority: r.u8(o + 1) as i8, shader: r.u16(o + 2), submesh: r.u16(o + 4), color: r.i16(o + 8),
-            material: r.u16(o + 10), layer: r.u16(o + 12), tex_count: r.u16(o + 14), tex_combo: r.u16(o + 16),
+            material: r.u16(o + 10), layer: r.u16(o + 12), tex_count: r.u16(o + 14), tex_combo: r.u16(o + 16), weight: r.u16(o + 20),
         }).collect();
         Ok(Skin { vertices, indices, submeshes, batches })
     }
