@@ -71,6 +71,8 @@ impl Char {
 struct Portrait { model: Arc<m2::Model>, parts: Vec<Part>, attached: Vec<(Entity, u16, Vec3)>, head_bone: Option<usize>, idle: usize, time: f32, talk_time: f32 }
 
 #[derive(Component)] struct CharPart;
+/// Wurzel der großen Figur (wird beim Drehen gedreht)
+#[derive(Component)] struct CharRoot;
 #[derive(Component)] struct MainCam;
 #[derive(Component)] struct HeadCam;
 
@@ -101,7 +103,11 @@ pub struct Backend {
 }
 
 #[derive(Resource)]
-struct Orbit { yaw: f32, pitch: f32, dist: f32, target: Vec3, home: Option<(f32, f32, f32, Vec3)> }
+struct Orbit { yaw: f32, pitch: f32, dist: f32, target: Vec3, scene: Option<SceneCam>, zoom: f32, char_yaw: f32, char_h: f32, char_scale: f32 }
+
+/// Feste Kamera der Szene (wie in der Charakterauswahl): gedreht wird der Char, nicht die Kamera
+#[derive(Clone, Copy)]
+struct SceneCam { pos: Vec3, target: Vec3, hfov: f32 }
 
 #[derive(Resource, Default)]
 struct Shot { frames: u32, path: Option<String>, tab: Option<String> }
@@ -360,13 +366,13 @@ fn main() {
         .insert_resource(Shot { frames: 0, path: shot, tab: std::env::var("GROLLO_TAB").ok() })
         .insert_resource({
             let c: Vec<f32> = std::env::var("GROLLO_CAM").ok().map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
-            Orbit { yaw: *c.get(2).unwrap_or(&0.35), pitch: 0.08, dist: *c.first().unwrap_or(&4.9), target: Vec3::new(-0.45, *c.get(1).unwrap_or(&1.15), 0.0), home: None }
+            Orbit { yaw: *c.get(2).unwrap_or(&0.35), pitch: 0.08, dist: *c.first().unwrap_or(&4.9), target: Vec3::new(-0.45, *c.get(1).unwrap_or(&1.15), 0.0), scene: None, zoom: 1.0, char_yaw: 0.0, char_h: 2.0, char_scale: 1.0 }
         })
         .add_systems(Startup, (setup_scene, effects::setup))
         .add_systems(EguiPrimaryContextPass, ui::ui_system)
         .add_systems(First, poll_loader)
-        .add_systems(Update, (live_reload, rebuild, animate, animate_portrait, animate_pet, animate_glue, effects::sync_shards, effects::animate, layout_cameras, screenshot).chain())
-        .add_systems(Update, orbit.run_if(not(egui_wants_any_pointer_input)))
+        .add_systems(Update, (live_reload, rebuild, rotate_char, animate, animate_portrait, animate_pet, animate_glue, effects::sync_shards, effects::animate, layout_cameras, screenshot).chain())
+        .add_systems(Update, (orbit.run_if(not(egui_wants_any_pointer_input)), place_camera).chain())
         .add_systems(Update, (fs_test, toggle_fullscreen, set_window_icon, debug_cam))
         .run();
 }
@@ -462,9 +468,11 @@ fn spawn_char(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Ass
     };
     let vis = |id: u16| b.geosets.contains(&id);
     let portrait_root = commands.spawn((Transform::from_translation(PORTRAIT_AT), Visibility::default(), CharPart)).id();
+    let char_root = commands.spawn((Transform::IDENTITY, Visibility::default(), CharPart, CharRoot)).id();
     let (mut keep, mut keep_p) = (vec![], vec![]);
     for (p, m) in batch_meshes(&b.model, &b.skin, &vis, &mut tex_for, meshes, mats, true) {
-        commands.spawn((Mesh3d(p.mesh.clone()), MeshMaterial3d(m.clone()), Transform::IDENTITY, CharPart));
+        let part = commands.spawn((Mesh3d(p.mesh.clone()), MeshMaterial3d(m.clone()), Transform::IDENTITY)).id();
+        commands.entity(char_root).add_child(part);
         // Porträt: eigenes Mesh (wird getrennt verformt), Material und Texturen geteilt
         if let Some(copy) = meshes.get(&p.mesh).cloned() {
             let h = meshes.add(copy);
@@ -489,7 +497,8 @@ fn spawn_char(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Ass
             Some(h)
         };
         let all = |_: u16| true;
-        let parent = commands.spawn((Transform::IDENTITY, Visibility::default(), CharPart)).id();
+        let parent = commands.spawn((Transform::IDENTITY, Visibility::default())).id();
+        commands.entity(char_root).add_child(parent);
         let parent_p = commands.spawn((Transform::IDENTITY, Visibility::default())).id();
         commands.entity(portrait_root).add_child(parent_p);
         // angehängte Teile (Schultern, Helm, Waffen) werden nicht verformt: Meshes dürfen beide Instanzen teilen
@@ -518,7 +527,7 @@ fn spawn_char(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Ass
 struct Glue { fdid: u32, model: m2::Model, parts: Vec<Part>, seq: usize, time: f32, animated: bool, xf: Transform }
 
 /// Was die Szene für Kamera und Begleiter vorgibt (schon in Bevy-Koordinaten, Char steht im Ursprung und blickt nach +Z)
-struct GlueView { cam_pos: Vec3, fov: f32, far: f32, pet: Option<Vec3> }
+struct GlueView { cam_pos: Vec3, cam_target: Vec3, hfov: f32, far: f32, pet: Option<Vec3> }
 
 /// Szene der Charakterauswahl für das Volk des Chars aus der lokalen Installation laden.
 /// Liefert die Szene, ihre Kamera und die Höhe des Bodens an der Stelle des Begleiters.
@@ -570,15 +579,14 @@ fn spawn_glue(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Ass
     let rot = Quat::from_rotation_y(-rel.x.atan2(rel.z));
     g.xf = Transform { translation: -(rot * a), rotation: rot, scale: Vec3::ONE };
     let to_local = |p: Vec3| rot * (p - a);
-    // Begleiter: auf Punkt 1, aber nicht weiter als 2,5 m vom Char weg
-    let pet = pet_spot.map(to_local).map(|p| { let h = Vec3::new(p.x, 0.0, p.z); let d = h.length(); if d > 2.5 { Vec3::new(p.x * 2.5 / d, p.y, p.z * 2.5 / d) } else { p } });
+    // Begleiter: genau auf Punkt 1 (dort steht in der Szene der Boden)
+    let pet = pet_spot.map(to_local);
     for (p, m) in built { commands.spawn((Mesh3d(p.mesh), MeshMaterial3d(m), g.xf, GluePart)); }
     info!("Kulisse {fdid}: {} Teile, {} Knochen{}, Platz {:?}, Begleiter {:?}", g.parts.len(), g.model.bones.len(), if animated { ", bewegt" } else { "" }, spot, pet);
     for l in &g.model.lights { info!("Kulissen-Licht: Art {} Umgebung {:?} Licht {:?}", l.kind, l.ambient, l.diffuse); }
-    // Öffnungswinkel der Szene gilt waagerecht für ein 4:3-Bild (so sind die alten Szenen gebaut): senkrecht umrechnen
-    let vfov = 2.0 * ((cam.fov.clamp(0.3, 2.4) / 2.0).tan() * 0.75).atan();
-    let _ = ct;
-    let view = GlueView { cam_pos: to_local(cp), fov: vfov, far: cam.far, pet };
+    // Öffnungswinkel der Szene gilt waagerecht (die alten Szenen sind für 4:3 gebaut); umgerechnet wird je nach Fenstergröße in orbit()
+    let view = GlueView { cam_pos: to_local(cp), cam_target: to_local(ct), hfov: cam.fov.clamp(0.3, 2.4), far: cam.far, pet };
+    for (i, c) in g.model.cameras.iter().enumerate() { info!("Kulissen-Kamera {i}: Pos {:?} Ziel {:?} fov {:.2} (lokal {:?} -> {:?})", c.pos, c.target, c.fov, to_local(w2b(c.pos)), to_local(w2b(c.target))); }
     Some((g, view))
 }
 
@@ -675,8 +683,8 @@ fn spawn_pet(commands: &mut Commands, meshes: &mut Assets<Mesh>, mats: &mut Asse
     let (fdid, want, preset, family, at) = match be.preview {
         Some((display, mount)) => {
             let (fdid, tex, _) = db.creature_by_display(display)?;
-            // Reittiere etwas weiter weg, damit sie nicht in den Char ragen
-            let at = Some(at.map(|p| Vec3::new(p.x * 1.35, p.y, p.z * 1.35)).unwrap_or(Vec3::new(-2.0, 0.0, -1.0)));
+            // ohne Szene etwas weiter weg, damit Reittiere nicht in den Char ragen
+            let at = Some(at.unwrap_or(if mount { Vec3::new(-2.0, 0.0, -1.0) } else { Vec3::new(-1.3, 0.0, -0.6) }));
             (fdid, if mount { 2.1 } else { 0.7 }, Some(tex), format!("Vorschau {display}"), at)
         }
         None => {
@@ -828,7 +836,7 @@ fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<E
     let (orbit, glue, old_glue, proc_scene, ambient, sun, proj) = &mut look;
     let want = glue_fdid(&be);
     let mut glue_ok = glue.as_ref().is_some_and(|g| Some(g.fdid) == want);
-    let mut new_view: Option<(Vec3, f32)> = None;
+
     // Platz für den Begleiter: aus der Szene (Punkt 1) bzw. Bodenhöhe an der üblichen Stelle
     let mut pet_at: Option<Vec3> = if glue_ok { glue.as_ref().and_then(|g| ground_height(&meshes, g, -1.3, -0.6).map(|y| Vec3::new(-1.3, y, -0.6))) } else { None };
     if !glue_ok {
@@ -837,9 +845,11 @@ fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<E
         match spawn_glue(&mut commands, &mut meshes, &mut mats, &mut images, &be) {
             Some((g, view)) => {
                 pet_at = view.pet.or_else(|| ground_height(&meshes, &g, -1.3, -0.6).map(|y| Vec3::new(-1.3, y, -0.6)));
-                // Kamera kommt aus der Szene; Abstand und Höhe richten sich nach der Größe des Chars (siehe unten)
-                new_view = Some((view.cam_pos, view.fov));
-                for mut p in proj.iter_mut() { if let Projection::Perspective(pp) = &mut *p { pp.fov = view.fov; pp.far = view.far.max(60.0) * 2.0; } }
+                // Kamera genau wie in der Szene; der Char lässt sich mit der Maus drehen
+                orbit.scene = Some(SceneCam { pos: view.cam_pos, target: view.cam_target, hfov: view.hfov });
+                orbit.zoom = 1.0;
+                orbit.char_yaw = 0.0;
+                for mut p in proj.iter_mut() { if let Projection::Perspective(pp) = &mut *p { pp.far = view.far.max(60.0) * 2.0; } }
                 // Licht der Szene: Umgebungslicht und Sonne in deren Farben
                 let amb = g.model.lights.iter().map(|l| l.ambient).fold([0.0f32; 3], |a, b| [a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])]);
                 let dif = g.model.lights.iter().filter(|l| l.kind == 0).map(|l| l.diffuse).next().unwrap_or([1.0, 0.95, 0.85]);
@@ -849,7 +859,8 @@ fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<E
                 glue_ok = true;
             }
             None => {
-                orbit.home = None;
+                orbit.scene = None;
+                orbit.char_yaw = 0.0;
                 ambient.color = Color::srgb(0.72, 0.76, 0.85); ambient.brightness = 300.0;
                 for mut d in sun.iter_mut() { d.color = Color::srgb(1.0, 0.94, 0.86); }
                 for mut p in proj.iter_mut() { if let Projection::Perspective(pp) = &mut *p { *pp = PerspectiveProjection::default(); } }
@@ -870,23 +881,20 @@ fn rebuild(mut commands: Commands, be: Option<NonSendMut<Backend>>, old: Query<E
     let (keep_anim, keep_loop, keep_time) = prev.map(|c| (c.anim, c.looping, c.time)).unwrap_or((0, true, 0.0));
     match spawn_char(&mut commands, &mut meshes, &mut mats, &mut images, &be) {
         Some((mut c, p)) => {
-            // neue Szene: Kamera aus Richtung der Szenenkamera auf den Char richten, so weit weg, dass er ganz ins Bild passt
-            if let Some((cam, vfov)) = new_view {
-                // Größe des Chars über den Kopfknochen (Frisuren und Hörner würden die Höhe verfälschen)
-                let head = c.model.bones.iter().find(|b| b.key_id == 6).map(|b| b.pivot[2] * 1.12);
-                let h = head.unwrap_or_else(|| c.model.vertices.iter().map(|v| v.pos[2]).fold(0.0f32, f32::max)).clamp(0.8, 3.5);
-                // Blickpunkt etwas unter der Mitte: der Char steht so über dem Funkfenster
-                let t = Vec3::new(0.0, h * 0.42, 0.0);
-                let off = cam - t;
-                let dc = off.length().max(0.5);
-                // Richtung aus der Szene, Blick leicht von oben; Abstand so, dass der Char etwa die halbe Höhe füllt
-                let (yaw, pitch) = (off.x.atan2(off.z), (off.y / dc).asin().clamp(0.02, 0.25));
-                let want = h / (0.5 * 2.0 * (vfov / 2.0).tan());
-                let dist = want.clamp(dc * 0.7, dc * 1.6);
-                info!("Kamera: Char {h:.2} m hoch, Szenenkamera {dc:.2} m entfernt, Abstand {dist:.2}, Winkel {:.2}/{:.2}", yaw, pitch);
-                **orbit = Orbit { yaw, pitch, dist, target: t, home: Some((yaw, pitch, dist, t)) };
-            }
             c.play(keep_anim, keep_loop); c.time = keep_time;
+            // Höhe in der Standhaltung aus den sichtbaren Teilen (Hörner, Schultern und gebückte Haltung inklusive)
+            let seq = anim::find_seq(&c.model, 0).unwrap_or(0);
+            let m = anim::bone_matrices(&c.model, seq, 0, &c.model.global_loops);
+            let mut top = 0.0f32;
+            for p in &c.parts {
+                for &vi in &p.verts {
+                    let v = &c.model.vertices[vi as usize];
+                    let (mut z, mut ws) = (0.0f32, 0.0f32);
+                    for k in 0..4 { let w = v.weights[k] as f32 / 255.0; if w > 0.0 { z += m.get(v.bones[k] as usize).copied().unwrap_or(Mat4::IDENTITY).transform_point3(Vec3::from(v.pos)).z * w; ws += w; } }
+                    top = top.max(if ws > 0.0 { z / ws } else { v.pos[2] });
+                }
+            }
+            orbit.char_h = (top * 1.05).clamp(0.5, 4.5);
             commands.insert_resource(c);
             commands.insert_resource(p);
         }
@@ -914,7 +922,7 @@ fn talk_head(model: &m2::Model, head_bone: Option<usize>, talk_time: f32, mats: 
 }
 
 /// Angehängte Modelle (Schultern, Helm, Waffen) an ihre Knochen setzen
-fn place_attached(attached: &[(Entity, u16, Vec3)], mats: &[Mat4], tf: &mut Query<&mut Transform, (Without<HeadCam>, Without<MainCam>)>) {
+fn place_attached<F: bevy::ecs::query::QueryFilter>(attached: &[(Entity, u16, Vec3)], mats: &[Mat4], tf: &mut Query<&mut Transform, F>) {
     let conv = w2b_mat();
     let inv = conv.inverse();
     for (e, bone, at) in attached {
@@ -925,7 +933,7 @@ fn place_attached(attached: &[(Entity, u16, Vec3)], mats: &[Mat4], tf: &mut Quer
 
 /// Große Figur: spielt, was im Menü gewählt ist (redet nie mit dem Funk mit)
 fn animate(time: Res<Time>, ch: Option<ResMut<Char>>, mut st: ResMut<ui::UiState>, mut fx: ResMut<effects::Fx>, mut meshes: ResMut<Assets<Mesh>>,
-           mut tf: Query<&mut Transform, (Without<HeadCam>, Without<MainCam>)>) {
+           mut tf: Query<&mut Transform, (Without<HeadCam>, Without<MainCam>, Without<CharRoot>)>, o: Res<Orbit>) {
     let Some(mut ch) = ch else { fx.hand_valid = false; return };
     if let Some(id) = st.anim_request.take() { let lp = ANIMS.iter().find(|a| a.0 == id).map(|a| a.3).unwrap_or(false); ch.play(id, lp); }
     let dur = ch.model.sequences.get(ch.seq).map(|s| s.duration.max(1)).unwrap_or(1) as f32;
@@ -936,7 +944,7 @@ fn animate(time: Res<Time>, ch: Option<ResMut<Char>>, mut st: ResMut<ui::UiState
     place_attached(&ch.attached, &mats, &mut tf);
     if let Some((bone, at)) = ch.hand {
         let m = mats.get(bone as usize).copied().unwrap_or(Mat4::IDENTITY);
-        fx.hand_pos = w2b(m.transform_point3(at).into()); fx.hand_valid = true;
+        fx.hand_pos = Quat::from_rotation_y(o.char_yaw) * (w2b(m.transform_point3(at).into()) * if o.scene.is_some() { o.char_scale } else { 1.0 }); fx.hand_valid = true;
         fx.casting = matches!(ch.anim, 51..=55 | 124 | 125 | 31 | 32);
     }
 }
@@ -998,27 +1006,87 @@ fn layout_cameras(st: Res<ui::UiState>, windows: Query<&Window>, mut main: Query
     }
 }
 
+/// Maus in der 3D-Ansicht: mit Szene dreht Ziehen den Char und das Rad zoomt hinein, sonst kreist die Kamera
 fn orbit(mut o: ResMut<Orbit>, buttons: Res<ButtonInput<MouseButton>>, motion: Res<AccumulatedMouseMotion>, scroll: Res<AccumulatedMouseScroll>,
-         mut cam: Query<&mut Transform, With<MainCam>>, windows: Query<&Window>, st: Res<ui::UiState>, mut drag_ok: Local<bool>) {
+         windows: Query<&Window>, st: Res<ui::UiState>, mut drag_ok: Local<bool>) {
     // Maus über der Seitenleiste (oder außerhalb): Rad und Ziehen gehören dem Text, nicht der Kamera.
     // Die Seitenleiste liegt auf egui's Hintergrundebene, deshalb reicht egui_wants_any_pointer_input allein nicht.
     let in_view = windows.single().ok().and_then(|w| w.cursor_position().map(|c| c.x < w.width() - st.panel_w)).unwrap_or(false);
     // Ziehen zählt nur, wenn es in der 3D-Ansicht angefangen hat
     if buttons.just_pressed(MouseButton::Left) || buttons.just_pressed(MouseButton::Right) { *drag_ok = in_view; }
-    if *drag_ok && buttons.pressed(MouseButton::Left) { o.yaw -= motion.delta.x * 0.006; o.pitch = (o.pitch + motion.delta.y * 0.004).clamp(-0.4, 1.2); }
-    else if *drag_ok && buttons.pressed(MouseButton::Right) { o.target.y = (o.target.y + motion.delta.y * 0.004).clamp(0.2, 2.4); }
-    if in_view { o.dist = (o.dist * (1.0 - scroll.delta.y * 0.08)).clamp(0.8, 9.0); }
-    // Szene aus der Charakterauswahl: nur so weit drehen und zoomen, wie die Kulisse reicht
-    if let Some((y0, p0, d0, t0)) = o.home {
-        o.yaw = o.yaw.clamp(y0 - 0.6, y0 + 0.6);
-        o.pitch = o.pitch.clamp(p0 - 0.15, p0 + 0.45);
-        o.dist = o.dist.clamp(d0 * 0.35, d0 * 1.1);
-        o.target.x = t0.x; o.target.z = t0.z;
-        o.target.y = o.target.y.clamp(t0.y - 0.6, t0.y + 0.9);
+    if o.scene.is_some() {
+        if *drag_ok && buttons.pressed(MouseButton::Left) && motion.delta.x != 0.0 { o.char_yaw += motion.delta.x * 0.01; }
+        if in_view && scroll.delta.y != 0.0 { o.zoom = (o.zoom * (1.0 - scroll.delta.y * 0.08)).clamp(0.45, 1.0); }
+        return;
     }
-    let Ok(mut t) = cam.single_mut() else { return };
+    if *drag_ok && buttons.pressed(MouseButton::Left) && motion.delta != Vec2::ZERO { o.yaw -= motion.delta.x * 0.006; o.pitch = (o.pitch + motion.delta.y * 0.004).clamp(-0.4, 1.2); }
+    else if *drag_ok && buttons.pressed(MouseButton::Right) && motion.delta.y != 0.0 { o.target.y = (o.target.y + motion.delta.y * 0.004).clamp(0.2, 2.4); }
+    if in_view && scroll.delta.y != 0.0 { o.dist = (o.dist * (1.0 - scroll.delta.y * 0.08)).clamp(0.8, 9.0); }
+}
+
+/// Kamera setzen (läuft immer, auch wenn die Maus über der Seitenleiste ist, z. B. nach Größenänderung)
+fn place_camera(mut o: ResMut<Orbit>, mut cam: Query<(&mut Transform, &mut Projection, &Camera), With<MainCam>>, mut st: ResMut<ui::UiState>) {
+    if st.scene_cam != o.scene.is_some() { st.scene_cam = o.scene.is_some(); }
+    let Ok((mut t, mut proj, camera)) = cam.single_mut() else { return };
+    // Szene aus der Charakterauswahl: Blickrichtung und Öffnungswinkel der Szene bleiben (sonst sieht man hinter die Kulissen)
+    if let Some(sc) = o.scene {
+        // nie mehr zeigen als im Spiel: waagerecht höchstens der Winkel der Szene, senkrecht höchstens wie bei 4:3
+        let aspect = camera.logical_viewport_size().map(|v| v.x / v.y.max(1.0)).unwrap_or(4.0 / 3.0).max(0.2);
+        let half = (sc.hfov / 2.0).tan();
+        let vfov = (2.0 * (half / aspect).atan()).min(2.0 * (half * 0.75).atan());
+        if let Projection::Perspective(pp) = &mut *proj { if (pp.fov - vfov).abs() > 1e-4 { pp.fov = vfov; } }
+        let (base, dir, scale) = frame_scene(&sc, vfov, o.char_h);
+        if (o.char_scale - scale).abs() > 1e-4 { o.char_scale = scale; }
+        // Zoom: auf der Blicklinie weiter nach vorn, höchstens bis gut einen Meter vor den Char
+        let depth = (Vec3::new(0.0, o.char_h * scale * 0.5, 0.0) - base).dot(dir);
+        let pos = base + dir * ((depth - (o.char_h * scale).max(1.0)).max(0.0) * (1.0 - o.zoom));
+        let want = Transform::from_translation(pos).looking_to(dir, Vec3::Y);
+        if *t != want { *t = want; }
+        return;
+    }
     let pos = o.target + Vec3::new(o.yaw.sin() * o.pitch.cos(), o.pitch.sin(), o.yaw.cos() * o.pitch.cos()) * o.dist;
-    *t = Transform::from_translation(pos).looking_at(o.target, Vec3::Y);
+    let want = Transform::from_translation(pos).looking_at(o.target, Vec3::Y);
+    if *t != want { *t = want; }
+}
+
+/// Bildausschnitt in der Szene: die Kamera bleibt auf der Blicklinie der Szene und rückt nur so weit vor, dass der Char
+/// gut zu sehen ist (der Ausschnitt liegt damit immer innerhalb dessen, was die Szene zeigt). Ist der Char für die Szene
+/// zu groß (die neuen Modelle sind größer als die alten, für die die Szenen gebaut sind), wird er verkleinert.
+/// Rückgabe: Kameraposition, Blickrichtung, Maßstab des Chars
+fn frame_scene(sc: &SceneCam, vfov: f32, h: f32) -> (Vec3, Vec3, f32) {
+    let dir = (sc.target - sc.pos).normalize_or(Vec3::NEG_Z);
+    let right = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+    let up = right.cross(dir);
+    let tan = (vfov / 2.0).tan().max(0.05);
+    let ndc = |cam: Vec3, p: Vec3| { let v = p - cam; v.dot(up) / (v.dot(dir).max(0.05) * tan) };
+    // Platz lassen für die Animationsleiste oben und den Funk unten links
+    let (top, bottom, fill) = (0.72, -0.55, 0.62);
+    let head_ok = |cam: Vec3, s: f32| ndc(cam, Vec3::new(0.0, h * s, 0.0)) <= top;
+    // 1. passt der Kopf von der Szenenkamera aus nicht ins Bild: Char verkleinern
+    let mut scale = 1.0f32;
+    if !head_ok(sc.pos, 1.0) {
+        let (mut lo, mut hi) = (0.3f32, 1.0f32);
+        for _ in 0..24 { let m = (lo + hi) / 2.0; if head_ok(sc.pos, m) { lo = m } else { hi = m } }
+        scale = lo;
+    }
+    // 2. ist der Char klein im Bild: auf der Blicklinie vorrücken, bis er gut drei Viertel der Höhe füllt
+    let hs = h * scale;
+    let ok = |cam: Vec3| { let (yh, yf) = (ndc(cam, Vec3::new(0.0, hs, 0.0)), ndc(cam, Vec3::ZERO)); yh <= top && yf >= bottom && (yh - yf) / 2.0 <= fill };
+    let depth0 = (Vec3::new(0.0, hs * 0.5, 0.0) - sc.pos).dot(dir);
+    let tmax = (depth0 - hs.max(1.0) * 1.4).max(0.0);
+    let mut t = 0.0f32;
+    if ok(sc.pos) {
+        let (mut lo, mut hi) = (0.0f32, tmax);
+        for _ in 0..24 { let m = (lo + hi) / 2.0; if ok(sc.pos + dir * m) { lo = m } else { hi = m } }
+        t = lo;
+    }
+    (sc.pos + dir * t, dir, scale)
+}
+
+/// Char drehen (nur mit Szene der Charakterauswahl; sonst dreht sich die Kamera)
+fn rotate_char(o: Res<Orbit>, mut q: Query<&mut Transform, With<CharRoot>>) {
+    let (r, s) = (Quat::from_rotation_y(o.char_yaw), Vec3::splat(if o.scene.is_some() { o.char_scale } else { 1.0 }));
+    for mut t in &mut q { if t.rotation != r || t.scale != s { t.rotation = r; t.scale = s; } }
 }
 
 /// Testhilfe: GROLLO_DEBUGCAM=1 schreibt Kameraposition und Öffnungswinkel ins Log
@@ -1028,7 +1096,7 @@ fn debug_cam(mut n: Local<u32>, cam: Query<(&Transform, &Projection, &Camera), W
     if *n % 60 != 0 { return; }
     for (t, p, c) in &cam {
         let fov = if let Projection::Perspective(pp) = p { pp.fov } else { -1.0 };
-        info!("Kamera-Test: Pos {:?} Ziel {:?} Abstand {:.2} fov {fov:.2} viewport {:?}", t.translation, o.target, o.dist, c.viewport.as_ref().map(|v| v.physical_size));
+        info!("Kamera-Test: Pos {:?} Zoom {:.2} Drehung {:.2} Char {:.2} m x {:.2} fov {fov:.2} viewport {:?}", t.translation, o.zoom, o.char_yaw, o.char_h, o.char_scale, c.viewport.as_ref().map(|v| v.physical_size));
     }
 }
 

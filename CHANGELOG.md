@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.10.1
+
+**App**
+- Szene aus der Charakterauswahl: die Kamera bleibt auf der Blicklinie der Szene, damit keine Kulissenkanten, schwebenden Teile oder leeren Flächen mehr ins Bild kommen. Ziehen mit der Maus dreht jetzt den Char, das Mausrad zoomt hinein.
+- Der Bildausschnitt richtet sich nach Volk und Fenstergröße; Völker, deren neue Modelle für die alten Szenen zu groß sind (z. B. Tauren), werden passend verkleinert.
+- Leuchtender Kreis am Boden entfernt (war für alle Klassen aktiv).
+
 ## 0.10.0
 
 **Gesamtpaket**

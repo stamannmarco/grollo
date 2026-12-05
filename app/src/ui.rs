@@ -101,6 +101,8 @@ pub struct UiState {
     pub scene_changed: bool,
     /// Suchtext im Tab Sammlung
     pub coll_filter: String,
+    /// feste Kamera der Szene aus der Charakterauswahl (Ziehen dreht den Char)
+    pub scene_cam: bool,
     logo: Option<egui::TextureHandle>,
 }
 impl Default for UiState {
@@ -109,7 +111,7 @@ impl Default for UiState {
             talking: false, anim_request: None, anims_open: true, history: vec![], loading: None,
             saved_w: std::fs::read_to_string(ui_file()).ok().and_then(|s| s.trim().strip_prefix("panel=").and_then(|v| v.parse().ok())),
             talent_input: String::new(), talent_msg: String::new(), map_sel: None, map_tex: None, setup_path: String::new(), setup_msg: String::new(),
-            retry: false, addon_ver: None, reloaded_at: None, about_open: false, lang_changed: false, scene_changed: false, coll_filter: String::new(), logo: None }
+            retry: false, addon_ver: None, reloaded_at: None, about_open: false, lang_changed: false, scene_changed: false, coll_filter: String::new(), scene_cam: false, logo: None }
     }
 }
 fn ui_file() -> std::path::PathBuf { grollo::profile::data_dir().join("ui.txt") }
@@ -663,7 +665,9 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                     }
                 }
             });
-            ui.label(RichText::new(t!("Linke Maustaste: drehen · Rechte Maustaste: Höhe · Mausrad: Zoom", "Left mouse: rotate · Right mouse: height · Wheel: zoom")).color(DIM).size(11.0));
+            let hint = if st.scene_cam { t!("Ziehen: Char drehen · Mausrad: näher heran", "Drag: turn character · Wheel: zoom in") }
+                       else { t!("Linke Maustaste: drehen · Rechte Maustaste: Höhe · Mausrad: Zoom", "Left mouse: rotate · Right mouse: height · Wheel: zoom") };
+            ui.label(RichText::new(hint).color(DIM).size(11.0));
         });
     }); }
 
