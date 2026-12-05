@@ -48,11 +48,17 @@ assert(SOLD == 1 and not FORBIDDEN, "Plunder: " .. tostring(SOLD) .. "/" .. tost
 SOLDSLOTS, SOLD, REPAIRED = {}, nil, nil
 MerchantFrame:Hide(); fire("MERCHANT_SHOW"); runTimers()
 assert(not SOLD and not FORBIDDEN, "verkauft ohne offenes Fenster")
--- Leatrix Plus verkauft und repariert schon: nicht doppelt
+-- Leatrix Plus macht es auch: Grollo verkauft und repariert trotzdem, weist einmal darauf hin
 LEATRIX = true; LeaPlusDB = { AutoSellJunk = "On", AutoRepairGear = "On" }; REPAIRED = nil
+local before = #printed
 MerchantFrame:Show(); fire("MERCHANT_SHOW"); runTimers()
-assert(not SOLD and not REPAIRED, "doppelt mit Leatrix Plus")
-LEATRIX, LeaPlusDB = nil, nil; SOLDSLOTS = {}
+assert(SOLD == 1 and REPAIRED == "own", "Grollo soll selbst verkaufen und reparieren")
+local hints = 0
+for i = before + 1, #printed do if printed[i]:find("Leatrix") then hints = hints + 1 end end
+SOLDSLOTS = {}; fire("MERCHANT_SHOW"); runTimers()
+for i = before + 1, #printed do if printed[i]:find("Leatrix") then hints = hints + 1 end end
+assert(hints == 2, "Hinweis auf Leatrix genau einmal (gezählt in zwei Durchgängen): " .. hints)
+LEATRIX, LeaPlusDB = nil, nil; SOLDSLOTS, SOLD = {}, nil
 -- Meldung von WoW über einen blockierten Aufruf wird notiert
 fire("ADDON_ACTION_FORBIDDEN", "Grollo", "UseContainerItem()")
 fire("ADDON_ACTION_FORBIDDEN", "AnderesAddon", "CastSpellByName()")

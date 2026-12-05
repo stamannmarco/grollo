@@ -4,7 +4,7 @@
 
 **Addon**
 - Behoben: Meldung "Grollo wurde geblockt" beim Händler. Plunder wird jetzt erst verkauft, wenn das Händlerfenster wirklich offen ist, in kurzen Runden und nur solange es offen bleibt.
-- Verkaufen und Reparieren übernimmt Grollo nicht, wenn Leatrix Plus das schon tut (kein doppeltes Verkaufen und keine doppelten Meldungen). Umschalt beim Ansprechen des Händlers: diesmal nichts automatisch.
+- Verkaufen und Reparieren macht Grollo selbst. Ist das in Leatrix Plus auch an, weist Grollo einmal je Sitzung darauf hin, es dort auszuschalten. Umschalt beim Ansprechen des Händlers: diesmal nichts automatisch.
 - Blockiert WoW trotzdem einmal etwas, nennt Grollo im Chat die betroffene Funktion und merkt sie sich für die Fehlersuche.
 - Einstellungen aus Optionen > AddOns: Blizzards Fenster wird nicht mehr von Grollo geschlossen, das Grollo-Fenster liegt darüber.
 

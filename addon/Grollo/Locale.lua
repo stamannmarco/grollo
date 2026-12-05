@@ -37,6 +37,8 @@ if GetLocale() == "deDE" then
     shards = "Nur %d Seelensplitter", mountQuest = "Reittier: kostenlose Klassenquest ab Stufe 40", riding = "Reiten lernen (ab Stufe 40)",
     repair = "Reparieren: %s", bagsFull = "Taschen fast voll (%d frei)", noRest = "Keine Erholungs-EP: im Gasthaus ausloggen",
     -- Händler, Meldungen
+    leatrixBoth = "Leatrix Plus macht das auch automatisch. Bitte dort ausschalten, sonst passiert es doppelt: Leatrix Plus > Auto > %s.",
+    lpSell = "Automatisch verkaufen", lpRepair = "Automatisch reparieren",
     blocked = "WoW hat |cffffd100%s|r blockiert (bei: %s). Das ist ein Fehler in Grollo und wurde notiert.",
     sold = "Plunder verkauft: %d Teile für %s", repaired = "Repariert für %s", repairGuild = " (Gildenbank)",
     noMoney = "Zu wenig Gold zum Reparieren (%s)",
@@ -88,6 +90,8 @@ else
     voidwalker = "Voidwalker", succubus = "Succubus", felhunter = "Felhunter",
     shards = "Only %d soul shards", mountQuest = "Mount: free class quest at level 40", riding = "Learn riding (level 40)",
     repair = "Repair: %s", bagsFull = "Bags almost full (%d free)", noRest = "No rested XP: log out in an inn",
+    leatrixBoth = "Leatrix Plus does this automatically too. Please turn it off there to avoid doing it twice: Leatrix Plus > Automation > %s.",
+    lpSell = "Sell junk automatically", lpRepair = "Repair automatically",
     blocked = "WoW blocked |cffffd100%s|r (during: %s). This is a Grollo bug and has been logged.",
     sold = "Sold junk: %d items for %s", repaired = "Repaired for %s", repairGuild = " (guild bank)",
     noMoney = "Not enough gold to repair (%s)",

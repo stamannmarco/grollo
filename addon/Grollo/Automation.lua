@@ -8,12 +8,19 @@ local L, call = ns.L, ns.call
 -- und das darf nur die Blizzard-Oberfläche (Meldung "Grollo wurde geblockt"). Bei MERCHANT_SHOW ist das Fenster
 -- noch nicht offen. Deshalb erst kurz danach und in Runden, und jede Runde nur mit offenem Fenster (wie Leatrix Plus).
 
--- Macht Leatrix Plus das schon? Dann nicht doppelt.
+-- Macht Leatrix Plus das auch? Dann einmal je Sitzung darauf hinweisen (sonst wird doppelt verkauft und repariert).
 local function leatrix(key)
   local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and call(C_AddOns.IsAddOnLoaded, "Leatrix_Plus")
   return loaded and type(LeaPlusDB) == "table" and LeaPlusDB[key] == "On" or false
 end
-ns.leatrix = leatrix
+local hinted = false
+local function leatrixHint(o)
+  if hinted then return end
+  local what = {}
+  if o.sell and leatrix("AutoSellJunk") then what[#what + 1] = L.lpSell end
+  if o.repair and leatrix("AutoRepairGear") then what[#what + 1] = L.lpRepair end
+  if #what > 0 then hinted = true; ns.print(L.leatrixBoth:format(table.concat(what, " / "))) end
+end
 
 local function merchantOpen()
   return MerchantFrame ~= nil and MerchantFrame:IsShown() and not InCombatLockdown()
@@ -70,8 +77,9 @@ end
 function ns.OnMerchant()
   local o = ns.opt()
   if IsShiftKeyDown() then return end -- Umschalt: diesmal nichts automatisch
-  if o.sell and not leatrix("AutoSellJunk") then sell() end
-  if o.repair and not leatrix("AutoRepairGear") and call(CanMerchantRepair) then
+  leatrixHint(o)
+  if o.sell then sell() end
+  if o.repair and call(CanMerchantRepair) then
     local cost, need = call(GetRepairAllCost)
     if cost and cost > 0 and need then
       local guild = o.guildRepair and call(CanGuildBankRepair) and (call(GetGuildBankWithdrawMoney) or 0) >= cost
