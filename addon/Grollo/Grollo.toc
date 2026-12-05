@@ -3,7 +3,7 @@
 ## Notes: Companion for the Grollo desktop app: saves your character for the app, shows tips, sells junk and repairs. Minimap button to save data and open settings.
 ## Notes-deDE: Begleiter für die Grollo-Desktop-App: speichert deinen Charakter für die App, zeigt Tipps, verkauft Plunder und repariert. Minimap-Button zum Speichern und für die Einstellungen.
 ## Author: Marco
-## Version: 0.10.0
+## Version: 0.10.2
 ## IconTexture: Interface\AddOns\Grollo\Media\Icon
 ## SavedVariables: GrolloOptions
 ## SavedVariablesPerCharacter: GrolloDB

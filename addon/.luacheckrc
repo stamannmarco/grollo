@@ -11,7 +11,7 @@ read_globals = {
   "strtrim", "tinsert", "date", "time", "debugstack", "issecretvalue", "unpack", "print",
   -- Frames & UI
   "CreateFrame", "UIParent", "WorldFrame", "Minimap", "GameTooltip", "UISpecialFrames", "BackdropTemplateMixin",
-  "RaidNotice_AddMessage", "RaidWarningFrame", "ChatTypeInfo", "SettingsPanel", "HideUIPanel", "Settings",
+  "RaidNotice_AddMessage", "RaidWarningFrame", "MerchantFrame", "LeaPlusDB", "ChatTypeInfo", "SettingsPanel", "HideUIPanel", "Settings",
   "GetCursorPosition", "GetMinimapShape", "PlaySound", "ReloadUI", "InCombatLockdown",
   "IsShiftKeyDown", "IsControlKeyDown", "GetLocale", "GetAddOnMetadata", "C_AddOns", "GetCoinTextureString",
   -- Endgame & eigene Erfassung

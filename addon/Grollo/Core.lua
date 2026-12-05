@@ -117,12 +117,25 @@ local SCAN_EVENTS = { "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_EQU
 local OTHER_EVENTS = { "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
   "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
   "TRAINER_SHOW", "TRAINER_UPDATE", "BARBER_SHOP_OPEN", "BARBER_SHOP_APPEARANCE_APPLIED", "BARBER_SHOP_RESULT",
-  "MERCHANT_SHOW", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_GREETING", "GOSSIP_SHOW" }
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "ADDON_ACTION_FORBIDDEN", "ADDON_ACTION_BLOCKED", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_GREETING", "GOSSIP_SHOW" }
 for _, list in ipairs({ SCAN_EVENTS, OTHER_EVENTS }) do
   for _, e in ipairs(list) do pcall(f.RegisterEvent, f, e) end
 end
 
-f:SetScript("OnEvent", function(_, event, arg1)
+-- WoW meldet, wenn ein Addon etwas Geschütztes aufruft. Betrifft es Grollo: Funktion und Schritt merken
+-- (für die Fehlersuche) und einmal im Chat nennen.
+local warned = {}
+local function onBlocked(event, who, fn)
+  if who ~= addonName then return end
+  fn = tostring(fn or "?")
+  local db = ns.db()
+  db.blocked = db.blocked or {}
+  db.blocked[#db.blocked + 1] = { t = time(), event = event, fn = fn, step = ns.active, zone = ns.call(GetRealZoneText) }
+  while #db.blocked > 20 do table.remove(db.blocked, 1) end
+  if not warned[fn] then warned[fn] = true; ns.print(L.blocked:format(fn, ns.active or "?")) end
+end
+
+f:SetScript("OnEvent", function(_, event, arg1, arg2)
   if event == "ADDON_LOADED" then
     if arg1 == addonName then ns.opt(); ns.db() end
   elseif event == "PLAYER_LOGIN" then
@@ -133,6 +146,10 @@ f:SetScript("OnEvent", function(_, event, arg1)
     ns.opt().lastSave = time() -- beim Ausloggen schreibt WoW die Daten
   elseif event == "MERCHANT_SHOW" then
     ns.run("merchant", ns.OnMerchant)
+  elseif event == "MERCHANT_CLOSED" then
+    ns.StopSelling()
+  elseif event == "ADDON_ACTION_FORBIDDEN" or event == "ADDON_ACTION_BLOCKED" then
+    onBlocked(event, arg1, arg2)
   elseif event == "PLAYER_LEVEL_UP" then
     ns.run("levelup", ns.OnLevelUp, arg1)
     schedule(event)

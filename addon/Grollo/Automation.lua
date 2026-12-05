@@ -4,25 +4,74 @@ local _, ns = ...
 local L, call = ns.L, ns.call
 
 -- ---------------------------------------------------------------- Händler
-function ns.OnMerchant()
-  local o = ns.opt()
-  if o.sell then
-    local n, total = 0, 0
-    for bag = 0, 4 do
-      for s = 1, ns.numSlots(bag) do
-        local link, count = ns.slotItem(bag, s)
-        if link then
-          local _, _, q, _, _, _, _, _, _, _, price = call(ns.GetItemInfo, link)
-          if q == 0 and price and price > 0 then
-            n = n + 1; total = total + price * (count or 1)
-            if C_Container and C_Container.UseContainerItem then pcall(C_Container.UseContainerItem, bag, s) else pcall(UseContainerItem, bag, s) end
-          end
-        end
+-- Verkaufen über UseContainerItem ist nur erlaubt, solange das Händlerfenster offen ist; sonst wäre es "Benutzen",
+-- und das darf nur die Blizzard-Oberfläche (Meldung "Grollo wurde geblockt"). Bei MERCHANT_SHOW ist das Fenster
+-- noch nicht offen. Deshalb erst kurz danach und in Runden, und jede Runde nur mit offenem Fenster (wie Leatrix Plus).
+
+-- Macht Leatrix Plus das schon? Dann nicht doppelt.
+local function leatrix(key)
+  local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and call(C_AddOns.IsAddOnLoaded, "Leatrix_Plus")
+  return loaded and type(LeaPlusDB) == "table" and LeaPlusDB[key] == "On" or false
+end
+ns.leatrix = leatrix
+
+local function merchantOpen()
+  return MerchantFrame ~= nil and MerchantFrame:IsShown() and not InCombatLockdown()
+end
+
+-- graue Gegenstände mit Verkaufswert: { Tasche, Platz, Wert }
+local function junk()
+  local list = {}
+  for bag = 0, 5 do
+    for s = 1, ns.numSlots(bag) do
+      local link, count = ns.slotItem(bag, s)
+      if link then
+        local _, _, q, _, _, _, _, _, _, _, price = call(ns.GetItemInfo, link)
+        if q == 0 and price and price > 0 then list[#list + 1] = { bag, s, price * (count or 1) } end
       end
     end
-    if n > 0 then ns.print(L.sold:format(n, ns.money(total))) end
   end
-  if o.repair and call(CanMerchantRepair) then
+  return list
+end
+
+local sellRun = 0
+function ns.StopSelling() sellRun = sellRun + 1 end
+
+local function sell()
+  ns.StopSelling()
+  local run, rounds = sellRun, 0
+  local first = junk()
+  if #first == 0 then return end
+  local total = 0
+  for _, j in ipairs(first) do total = total + j[3] end
+  local use = (C_Container and C_Container.UseContainerItem) or UseContainerItem
+  local function step()
+    if run ~= sellRun then return end
+    if not merchantOpen() then ns.StopSelling(); return end
+    rounds = rounds + 1
+    local left = junk()
+    if #left == 0 or rounds > 10 then
+      ns.StopSelling()
+      local rest = 0
+      for _, j in ipairs(left) do rest = rest + j[3] end
+      local n = #first - #left
+      if n > 0 then ns.print(L.sold:format(n, ns.money(total - rest))) end
+      return
+    end
+    for _, j in ipairs(left) do
+      if not merchantOpen() then break end
+      pcall(use, j[1], j[2])
+    end
+    C_Timer.After(0.2, function() ns.run("sell", step) end)
+  end
+  C_Timer.After(0.2, function() ns.run("sell", step) end)
+end
+
+function ns.OnMerchant()
+  local o = ns.opt()
+  if IsShiftKeyDown() then return end -- Umschalt: diesmal nichts automatisch
+  if o.sell and not leatrix("AutoSellJunk") then sell() end
+  if o.repair and not leatrix("AutoRepairGear") and call(CanMerchantRepair) then
     local cost, need = call(GetRepairAllCost)
     if cost and cost > 0 and need then
       local guild = o.guildRepair and call(CanGuildBankRepair) and (call(GetGuildBankWithdrawMoney) or 0) >= cost

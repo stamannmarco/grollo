@@ -154,9 +154,9 @@ function ns.RegisterBlizzardOptions()
     local d = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     d:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -8); d:SetWidth(520); d:SetJustifyH("LEFT")
     d:SetText(L.optSubtitle .. ". " .. L.appInfo)
+    -- Blizzards Einstellungsfenster nicht selbst schließen (das ist geschützt); unser Fenster liegt darüber
     local b = button(p, L.openOptions, 220, function()
-      if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-      create():Show()
+      local o = create(); o:SetFrameStrata("FULLSCREEN_DIALOG"); o:Show(); o:Raise()
     end)
     b:SetPoint("TOPLEFT", d, "BOTTOMLEFT", 0, -14)
     local cat = Settings.RegisterCanvasLayoutCategory(p, "Grollo")

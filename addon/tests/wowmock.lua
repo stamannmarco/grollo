@@ -41,7 +41,8 @@ strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 date = os.date; time = os.time
 debugstack = function() return "" end
 GetLocale = function() return LOCALE or "deDE" end
-C_AddOns = { GetAddOnMetadata = function() return "2.0.0" end }
+C_AddOns = { GetAddOnMetadata = function() return "2.0.0" end, IsAddOnLoaded = function(n) return n == "Leatrix_Plus" and LEATRIX ~= nil end }
+SOLDSLOTS = {}
 GetCoinTextureString = function(c) return c .. "c" end
 InCombatLockdown = function() return false end
 IsShiftKeyDown = function() return SHIFT or false end
@@ -83,13 +84,17 @@ GetSpellCritChance = function() return 6.1 end
 GetSpellBonusDamage = function() return 42 end
 GetSpellBonusHealing = function() return 10 end
 C_Item = {
-  GetItemInfo = function(link) return "Testgegenstand", link, 2, 30, 25, "Rüstung", "Stoff", 1, "INVTYPE_HEAD", 0, 500, 4, 1 end,
+  GetItemInfo = function(link) return "Testgegenstand", link, (link:find("1003") and 0 or 2), 30, 25, "Rüstung", "Stoff", 1, "INVTYPE_HEAD", 0, 500, 4, 1 end,
   GetItemStats = function() return { ITEM_MOD_INTELLECT_SHORT = 7 } end,
 }
 C_Container = {
   GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
-  GetContainerItemInfo = function(bag, slot) if slot <= 3 then return { hyperlink = "|Hitem:" .. (1000 + slot) .. "|h", stackCount = 1 } end end,
-  UseContainerItem = function() end,
+  GetContainerItemInfo = function(bag, slot) if slot <= 3 and not SOLDSLOTS[slot] then return { hyperlink = "|Hitem:" .. (1000 + slot) .. "|h", stackCount = 1 } end end,
+  -- Verkaufen nur mit offenem Händlerfenster, sonst wäre es ein geschützter Aufruf
+  UseContainerItem = function(bag, slot)
+    if not (MerchantFrame and MerchantFrame:IsShown()) then FORBIDDEN = (FORBIDDEN or 0) + 1; return end
+    SOLDSLOTS[slot] = true; SOLD = (SOLD or 0) + 1
+  end,
 }
 GetInventoryItemLink = function(_, i) if i ~= 4 then return "|Hitem:" .. (2000 + i) .. "|h" end end
 GetInventoryItemDurability = function(i) return 20, 50 end

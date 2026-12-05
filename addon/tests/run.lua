@@ -37,8 +37,26 @@ assert(ns.dirty.level and ns.dirty.gold, "Änderung nicht erkannt: " .. ns.dirty
 fire("TRAINER_SHOW"); fire("BANKFRAME_OPENED"); fire("BARBER_SHOP_OPEN"); runTimers()
 assert(GrolloDB.trainers and GrolloDB.look and GrolloDB.bank, "t=" .. tostring(GrolloDB.trainers) .. " l=" .. tostring(GrolloDB.look) .. " b=" .. tostring(GrolloDB.bank))
 -- Händler
-MONEY = 100000; fire("MERCHANT_SHOW")
+MONEY = 100000
+MerchantFrame = stubObj("MerchantFrame"); MerchantFrame:Hide()
+fire("MERCHANT_SHOW")
 assert(REPAIRED == "own")
+assert(not SOLD and not FORBIDDEN, "darf nicht sofort verkaufen")
+MerchantFrame:Show(); runTimers()
+assert(SOLD == 1 and not FORBIDDEN, "Plunder: " .. tostring(SOLD) .. "/" .. tostring(FORBIDDEN))
+-- Fenster zu, bevor verkauft wurde: nichts tun
+SOLDSLOTS, SOLD, REPAIRED = {}, nil, nil
+MerchantFrame:Hide(); fire("MERCHANT_SHOW"); runTimers()
+assert(not SOLD and not FORBIDDEN, "verkauft ohne offenes Fenster")
+-- Leatrix Plus verkauft und repariert schon: nicht doppelt
+LEATRIX = true; LeaPlusDB = { AutoSellJunk = "On", AutoRepairGear = "On" }; REPAIRED = nil
+MerchantFrame:Show(); fire("MERCHANT_SHOW"); runTimers()
+assert(not SOLD and not REPAIRED, "doppelt mit Leatrix Plus")
+LEATRIX, LeaPlusDB = nil, nil; SOLDSLOTS = {}
+-- Meldung von WoW über einen blockierten Aufruf wird notiert
+fire("ADDON_ACTION_FORBIDDEN", "Grollo", "UseContainerItem()")
+fire("ADDON_ACTION_FORBIDDEN", "AnderesAddon", "CastSpellByName()")
+assert(GrolloDB.blocked and #GrolloDB.blocked == 1 and GrolloDB.blocked[1].fn == "UseContainerItem()", "Blockade nicht notiert")
 -- Quest-Automatik aus: nichts passiert
 fire("QUEST_DETAIL"); assert(not ACCEPTED)
 GrolloOptions.questAccept, GrolloOptions.questTurnIn = true, true

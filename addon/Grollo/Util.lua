@@ -31,8 +31,11 @@ end
 -- Teilschritt ausführen, Fehler merken statt das ganze Addon zu stoppen
 function ns.run(label, fn, ...)
   local args, n = { ... }, select("#", ...)
+  local prev = ns.active
+  ns.active = label -- für die Meldung, falls WoW dabei etwas blockiert
   local ok, res = xpcall(function() return fn(unpack(args, 1, n)) end,
     function(e) return tostring(e) .. "\n" .. (debugstack and debugstack(2, 4, 0) or "") end)
+  ns.active = prev
   if ok then ns.errors[label] = nil; return res end
   ns.errors[label] = res
   return nil
