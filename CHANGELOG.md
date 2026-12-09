@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.10.3
+
+**Addon**
+- Behoben: Meldung "Grollo wurde geblockt" (kam bei jedem Einloggen und Neuladen). Ursache war das Kampflog: Grollo hat für die Kills in Dungeons COMBAT_LOG_EVENT_UNFILTERED an- und abgemeldet, und das ist für Addons inzwischen gesperrt. Kills zählt Grollo jetzt überall über die EP-Meldungen; graue Gegner ohne EP zählen dadurch nicht mit.
+- Test prüft, dass das Kampflog nie angemeldet wird.
+
 ## 0.10.2
 
 **Addon**

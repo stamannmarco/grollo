@@ -20,7 +20,10 @@ local function stubObj(name)
     if k == "GetEffectiveScale" then return function() return 1 end end
     if k == "NumLines" then return function() return 3 end end
     if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 10, 20 end end
-    if k == "RegisterEvent" then return function(self, e) local ev = rawget(self, "events") or {}; rawset(self, "events", ev); ev[e] = true end end
+    -- Kampflog ist für Addons gesperrt (WoW meldet "Addon wurde geblockt")
+    if k == "RegisterEvent" or k == "UnregisterEvent" then return function(self, e)
+      if e:find("^COMBAT_LOG_EVENT") then FORBIDDEN_EVENTS = (FORBIDDEN_EVENTS or 0) + 1; return end
+      local ev = rawget(self, "events") or {}; rawset(self, "events", ev); ev[e] = (k == "RegisterEvent") or nil end end
     return function(...) calls[#calls+1] = name .. ":" .. k; return nil end
   end })
 end
@@ -193,8 +196,6 @@ GetPVPRankProgress = function() return 0 end
 GetPVPLifetimeStats = function() return 3 end
 GetItemCount = function(id) if id == 16309 then return 1 end return 0 end
 UnitGUID = function() return "Player-1-1" end
-CLEU = {}
-CombatLogGetCurrentEventInfo = function() return unpack(CLEU) end
 C_MountJournal = {
   GetMountIDs = function() return { 6, 7, 8 } end,
   GetMountInfoByID = function(id) return "Reittier" .. id, 500 + id, 1, false, true, 0, id == 6, false, nil, id == 8, id == 6, id end,

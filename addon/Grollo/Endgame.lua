@@ -185,15 +185,6 @@ local function closeRun(db)
   ns.markDirty("runs")
 end
 
--- Kills in Instanzen: PARTY_KILL kommt für Tode durch die eigene Gruppe
-local cleu = CreateFrame("Frame")
-cleu:SetScript("OnEvent", function()
-  local _, sub, _, _, _, _, _, dst = CombatLogGetCurrentEventInfo()
-  if sub ~= "PARTY_KILL" then return end
-  dst = S(dst)
-  if dst and dst:find("^Creature") then bump("kills") end
-end)
-
 function ns.CheckInstance()
   local db = ns.db()
   local inside, typ = call(IsInInstance)
@@ -210,14 +201,12 @@ function ns.CheckInstance()
         level0 = call(UnitLevel, "player") or ch.level, xp0 = call(UnitXP, "player") or ch.xp, money0 = call(GetMoney), bosses = {} }
     end
     db.run.seen = now
-    pcall(cleu.RegisterEvent, cleu, "COMBAT_LOG_EVENT_UNFILTERED")
   else
     -- draußen: Lauf abschließen, sobald man länger als 10 Min. raus ist oder woanders hingeht
     if db.run then
       markLeft(db.run)
       if now - db.run.outside > 600 then closeRun(db) end
     end
-    pcall(cleu.UnregisterEvent, cleu, "COMBAT_LOG_EVENT_UNFILTERED")
   end
 end
 
@@ -245,8 +234,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, _, _, a5)
   if event == "PLAYER_DEAD" then bump("deaths")
   elseif event == "QUEST_TURNED_IN" then bump("quests")
   elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
-    -- EP-Meldung für einen Kill (nicht für Quests); in Instanzen zählt PARTY_KILL
-    if not (db.run and not db.run.outside) and not isQuestXP(S(a1)) then bump("kills") end
+    -- EP-Meldung für einen Kill (nicht für Quests). Das Kampflog (COMBAT_LOG_EVENT_UNFILTERED) ist für Addons
+    -- gesperrt: schon das Anmelden löst "Grollo wurde geblockt" aus. Graue Gegner ohne EP zählen deshalb nicht.
+    if not isQuestXP(S(a1)) then bump("kills") end
   elseif event == "ENCOUNTER_END" then
     if a5 == 1 and db.run and a2 then db.run.bosses[S(a2) or "?"] = true end
   elseif event == "BOSS_KILL" then

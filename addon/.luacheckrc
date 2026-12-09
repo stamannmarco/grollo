@@ -18,7 +18,7 @@ read_globals = {
   "C_Reputation", "GetNumFactions", "GetFactionInfo", "ExpandFactionHeader", "CollapseFactionHeader", "tContains",
   "IsInInstance", "GetInstanceInfo", "GetNumSavedInstances", "GetSavedInstanceInfo", "RequestRaidInfo", "C_CurrencyInfo",
   "UnitPVPRank", "GetPVPRankInfo", "GetPVPRankProgress", "GetPVPLifetimeStats", "GetItemCount", "UnitGUID",
-  "CombatLogGetCurrentEventInfo", "COMBATLOG_XPGAIN_QUEST", "C_Timer",
+  "COMBATLOG_XPGAIN_QUEST", "C_Timer",
   "C_MountJournal", "C_PetJournal", "GetNumCompanions", "GetCompanionInfo",
   -- Spieler & Gegenstände
   "UnitName", "UnitClass", "UnitRace", "UnitLevel", "UnitSex", "UnitFactionGroup", "UnitXP", "UnitXPMax", "UnitExists",

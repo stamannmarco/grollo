@@ -90,7 +90,8 @@ local sess = GrolloDB.sessions[#GrolloDB.sessions]
 assert(sess.kills == 1 and sess.quests == 1 and sess.deaths == 1, "Sitzungszähler: " .. tostring(sess.kills) .. "/" .. tostring(sess.quests))
 INSTANCE = "Schwarzfelstiefen"; fire("ZONE_CHANGED_NEW_AREA"); runTimers()
 assert(GrolloDB.run and GrolloDB.run.name == "Schwarzfelstiefen", "Lauf nicht begonnen")
-CLEU = { 0, "PARTY_KILL", false, "Player-1-1", "", 0, 0, "Creature-0-1-2-3-9019" }; fire("COMBAT_LOG_EVENT_UNFILTERED"); fire("COMBAT_LOG_EVENT_UNFILTERED")
+fire("CHAT_MSG_COMBAT_XP_GAIN", "Dunkeleisenwache stirbt, Ihr erhaltet 120 Erfahrung.")
+fire("CHAT_MSG_COMBAT_XP_GAIN", "Dunkeleisenwache stirbt, Ihr erhaltet 120 Erfahrung.")
 fire("ENCOUNTER_END", 227, "Imperator Dagran Thaurissan", 1, 5, 1)
 NOW = NOW + 1500; MONEY = 150000; INSTANCE = nil; fire("ZONE_CHANGED_NEW_AREA"); runTimers()
 assert(GrolloDB.run and GrolloDB.run.outside, "Lauf sollte noch offen sein (Geisterlauf)")
@@ -105,6 +106,7 @@ assert(GrolloDB.lockouts[1].name == "Onyxias Hort" and GrolloDB.keys["16309"] ==
 assert(GrolloDB.mounts and #GrolloDB.mounts.have == 1 and #GrolloDB.mounts.missing == 1 and GrolloDB.mounts.total == 2, "Reittiere")
 assert(GrolloDB.mounts.missing[1].source == "Händler: Ogunaro\nOrgrimmar", "Quelltext: " .. tostring(GrolloDB.mounts.missing[1].source))
 assert(GrolloDB.companions and GrolloDB.companions.owned == 1 and GrolloDB.companions.have[1].display == 9041, "Haustiere")
+assert(not FORBIDDEN_EVENTS, "Kampflog angemeldet: das blockiert WoW")
 -- Tooltip füllen
 local tt = stubObj("tt"); local lines = {}
 tt.AddLine = function(_, t) lines[#lines+1] = t end
