@@ -45,13 +45,17 @@ pub fn eval_rule(r: &Value, s: &SnapData) -> Option<Tip> {
     if !has("class", class) || !hasnt("not_class", class) || !has("race", race) || !hasnt("not_race", race) { return None; }
     if let Some(f) = r["faction"].as_str() { if ch.get("faction").s() != f && !ch.get("faction").s().is_empty() { return None; } }
     if r["min_level"].as_i64().is_some_and(|m| lvl < m) || r["max_level"].as_i64().is_some_and(|m| lvl > m) { return None; }
-    let knows = |name: &str| s.db.get("spells").arr().iter().any(|x| x.get("name").s() == name);
+    // Klassen-Reittiere (Teufelsross, Schlachtross) stehen im Reittier-Journal, nicht im Zauberbuch
+    let mounts = s.db.get("mounts").get("have").arr();
+    let knows = |name: &str| s.db.get("spells").arr().iter().any(|x| x.get("name").s() == name) || mounts.iter().any(|m| m.get("name").s() == name);
     if strs(&r["unless_spell"]).iter().any(|n| knows(n)) { return None; }
     let have_item = |name: &str| s.bag_items().iter().chain(s.bank_items().iter()).any(|i| i.get("name").s() == name);
     if strs(&r["unless_item"]).iter().any(|n| have_item(n)) { return None; }
     // sprachunabhängig: Zauber-/Item-IDs
     let ids = |key: &str| -> Vec<i64> { r[key].as_array().map(|a| a.iter().filter_map(|v| v.as_i64()).collect()).unwrap_or_default() };
-    if ids("unless_spell_id").iter().any(|id| s.db.get("spells").arr().iter().any(|x| x.get("spellID").i() == *id)) { return None; }
+    if ids("unless_spell_id").iter().any(|id| s.db.get("spells").arr().iter().any(|x| x.get("spellID").i() == *id) || mounts.iter().any(|m| m.get("spell").i() == *id)) { return None; }
+    // irgendein Reittier im Journal: Reiten ist gelernt
+    if r["unless_mount"].as_bool().unwrap_or(false) && !mounts.is_empty() { return None; }
     if ids("unless_item_id").iter().any(|id| s.bag_items().iter().chain(s.bank_items().iter()).copied().chain(s.db.get("equipment").arr().iter()).any(|i| i.get("id").i() == *id)) { return None; }
     let has_skill = |name: &str| s.db.get("skills").arr().iter().any(|x| x.get("name").s() == name && x.get("rank").i() > 0);
     if strs(&r["unless_skill"]).iter().any(|n| has_skill(n)) { return None; }
@@ -119,4 +123,44 @@ fn tips_calc(s: &SnapData) -> Vec<Tip> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::snapdata::SnapData;
+
+    fn snap(src: &str) -> SnapData {
+        let db = crate::lua::parse_file(src).remove(crate::profile::ADDON_VAR).expect("GrolloDB");
+        SnapData { file: Default::default(), mtime: std::time::SystemTime::now(), db, xp_rate: None }
+    }
+    fn rules() -> Vec<Value> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/tips");
+        std::fs::read_dir(dir).unwrap().flatten()
+            .filter_map(|e| serde_json::from_str::<Value>(&std::fs::read_to_string(e.path()).ok()?).ok())
+            .flat_map(|f| f["rules"].as_array().cloned().unwrap_or_default()).collect()
+    }
+    fn riding_tips(s: &SnapData) -> usize {
+        let r = rules();
+        assert!(r.iter().filter(|x| x["tag"] == "REITEN").count() >= 4, "Regeln nicht gefunden");
+        r.iter().filter(|r| r["tag"] == "REITEN").filter_map(|r| eval_rule(r, s)).count()
+    }
+
+    #[test]
+    fn felsteed_in_mount_journal() {
+        let base = r#"GrolloDB = { ["character"] = { ["level"] = 41, ["classToken"] = "WARLOCK", ["raceFile"] = "Troll", ["faction"] = "Horde" }, MOUNTS }"#;
+        assert_eq!(riding_tips(&snap(&base.replace("MOUNTS", r#"["mounts"] = { ["have"] = {} }"#))), 1, "Hexer ohne Reittier: Tipp fehlt");
+        let with = base.replace("MOUNTS", r#"["mounts"] = { ["have"] = { { ["spell"] = 5784, ["name"] = "Teufelsross beschwören" } } }"#);
+        assert_eq!(riding_tips(&snap(&with)), 0, "Teufelsross im Journal: kein Reit-Tipp");
+        let other = r#"GrolloDB = { ["character"] = { ["level"] = 41, ["classToken"] = "HUNTER", ["raceFile"] = "Troll", ["faction"] = "Horde" }, ["mounts"] = { ["have"] = { { ["spell"] = 8395, ["name"] = "Smaragdgrüner Raptor" } } } }"#;
+        assert_eq!(riding_tips(&snap(other)), 0, "Reittier im Journal: kein Reit-Tipp");
+    }
+
+    /// Mit echten Spieldaten: GROLLO_TEST_SNAP=pfad/Grollo.lua
+    #[test]
+    fn real_snapshot() {
+        let Ok(p) = std::env::var("GROLLO_TEST_SNAP") else { return };
+        let s = SnapData::load(std::path::Path::new(&p)).expect("Datei");
+        assert_eq!(riding_tips(&s), 0, "Reit-Tipp trotz Reittier");
+    }
 }

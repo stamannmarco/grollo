@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.10.4
+
+**App und Addon**
+- Behoben: Reit-Tipp erschien trotz Teufelsross. Klassen-Reittiere stehen im Reittier-Journal und nicht im Zauberbuch; beide Tipp-Prüfungen schauen jetzt auch dort nach. Wer irgendein Reittier hat, bekommt keinen Reit-Tipp mehr.
+
+**App**
+- Behoben: Die App bot "Addon installieren" auch dann an, wenn im Spiel schon ein neueres Addon lag, und hat es damit auf ihre ältere mitgelieferte Version zurückgesetzt. Jetzt nur noch, wenn das mitgelieferte Addon fehlt oder neuer ist.
+
 ## 0.10.3
 
 **Addon**

@@ -359,11 +359,12 @@ fn setup_screen(ui: &mut egui::Ui, st: &mut UiState) {
                 let (have, ship) = profile::addon_versions(&wow);
                 ui.label(match (&have, &ship) {
                     (Some(h), Some(s)) if h == s => RichText::new(tf!("Grollo-Addon v{h} ist installiert ✓", "Grollo addon v{h} is installed ✓")).color(GREEN),
+                    (Some(h), Some(s)) if profile::version_newer(h, s) => RichText::new(tf!("Grollo-Addon v{h} ist installiert ✓ (neuer als das mitgelieferte v{s})", "Grollo addon v{h} is installed ✓ (newer than the included v{s})")).color(GREEN),
                     (Some(h), Some(s)) => RichText::new(tf!("Installiert: v{h}, mitgeliefert: v{s}", "Installed: v{h}, included: v{s}")).color(GOLD),
                     (Some(h), None) => RichText::new(tf!("Installiert: v{h}", "Installed: v{h}")).color(TEXT),
                     (None, _) => RichText::new(t!("Noch nicht installiert", "Not installed yet")).color(TEXT),
                 });
-                if ship.is_some() && (have != ship || profile::legacy_addon_installed(&wow)) && ui.button(if have.is_some() { t!("Aktualisieren", "Update") } else { t!("Installieren", "Install") }).clicked() {
+                if ship.is_some() && (profile::addon_needs_update(have.as_deref(), ship.as_deref()) || profile::legacy_addon_installed(&wow)) && ui.button(if have.is_some() { t!("Aktualisieren", "Update") } else { t!("Installieren", "Install") }).clicked() {
                     st.setup_msg = profile::install_addon(&wow).unwrap_or_else(|e| tf!("Fehler: {e}", "Error: {e}"));
                 }
             } else {
@@ -483,7 +484,11 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
         let (h, s) = grollo::profile::addon_versions(&be.wow);
         st.addon_ver = Some((std::time::Instant::now(), h, s, grollo::profile::legacy_addon_installed(&be.wow)));
     }
-    let addon_update = st.addon_ver.as_ref().and_then(|a| match (&a.1, &a.2) { (h, Some(s)) if h.as_ref() != Some(s) || a.3 => Some((h.clone(), s.clone(), a.3)), _ => None });
+    // nur anbieten, wenn das mitgelieferte Addon neuer ist (oder das alte Vorgänger-Addon noch liegt); nie zurückstufen
+    let addon_update = st.addon_ver.as_ref().and_then(|a| match (&a.1, &a.2) {
+        (h, Some(s)) if grollo::profile::addon_needs_update(h.as_deref(), Some(s)) || a.3 => Some((h.clone(), s.clone(), a.3)),
+        _ => None,
+    });
     let mut install_addon = false;
     let mut open_about = false;
     let setup_msg = st.setup_msg.clone();

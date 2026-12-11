@@ -4,11 +4,20 @@ local L, call = ns.L, ns.call
 
 local panel
 
--- Zauber prüfen über die ID (sprachunabhängig), Rückfall: Spell-ID im eigenen Scan
+-- Zauber prüfen über die ID (sprachunabhängig), Rückfall: Spell-ID im eigenen Scan.
+-- Klassen-Reittiere (Teufelsross, Schlachtross) stehen im Reittier-Journal, nicht im Zauberbuch: dort auch suchen.
+local function hasMount(db, id)
+  for _, m in ipairs(db.mounts and db.mounts.have or {}) do if m.spell == id then return true end end
+  if C_MountJournal and C_MountJournal.GetMountFromSpell then
+    local mid = call(C_MountJournal.GetMountFromSpell, id)
+    if mid then return select(11, call(C_MountJournal.GetMountInfoByID, mid)) == true end
+  end
+  return false
+end
 local function knowsSpell(db, ...)
   for i = 1, select("#", ...) do
     local id = select(i, ...)
-    if call(IsPlayerSpell, id) or call(IsSpellKnown, id) then return true end
+    if call(IsPlayerSpell, id) or call(IsSpellKnown, id) or hasMount(db, id) then return true end
     for _, s in ipairs(db.spells or {}) do if s.spellID == id then return true end end
   end
   return false
@@ -20,6 +29,8 @@ local function itemCount(db, id)
 end
 local function hasRiding(db)
   if knowsSpell(db, 33388, 33391) then return true end
+  -- ein Reittier im Journal heißt: Reiten ist gelernt (in Forever gibt es beides zusammen)
+  if db.mounts and db.mounts.have and #db.mounts.have > 0 then return true end
   for _, s in ipairs(db.skills or {}) do if s.name == "Reiten" or s.name == "Riding" then return true end end
   return false
 end
@@ -65,6 +76,8 @@ local function buildTips()
   if (ch.restedXP or 0) == 0 and lvl < 60 then add("888888", L.noRest) end
   return tips
 end
+
+ns.TipsList = buildTips -- für die Tests
 
 function ns.RefreshTips()
   if not panel or not panel:IsShown() then return end

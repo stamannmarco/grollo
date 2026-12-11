@@ -107,6 +107,17 @@ assert(GrolloDB.mounts and #GrolloDB.mounts.have == 1 and #GrolloDB.mounts.missi
 assert(GrolloDB.mounts.missing[1].source == "Händler: Ogunaro\nOrgrimmar", "Quelltext: " .. tostring(GrolloDB.mounts.missing[1].source))
 assert(GrolloDB.companions and GrolloDB.companions.owned == 1 and GrolloDB.companions.have[1].display == 9041, "Haustiere")
 assert(not FORBIDDEN_EVENTS, "Kampflog angemeldet: das blockiert WoW")
+-- Reit-Tipp: Teufelsross steht im Reittier-Journal, nicht im Zauberbuch
+do
+  local db = GrolloDB
+  local saved = { db.character.level, db.character.classToken, db.mounts }
+  db.character.level, db.character.classToken, db.mounts = 41, "WARLOCK", { have = {} }
+  local function tipWith(text) for _, t in ipairs(ns.TipsList()) do if t:find(text, 1, true) then return true end end return false end
+  assert(tipWith(ns.L.mountQuest), "Hexer 41 ohne Reittier: Tipp fehlt")
+  db.mounts = { have = { { spell = 5784, name = "Teufelsross beschwören" } } }
+  assert(not tipWith(ns.L.mountQuest), "Teufelsross im Journal: Tipp darf nicht kommen")
+  db.character.level, db.character.classToken, db.mounts = saved[1], saved[2], saved[3]
+end
 -- Tooltip füllen
 local tt = stubObj("tt"); local lines = {}
 tt.AddLine = function(_, t) lines[#lines+1] = t end

@@ -136,6 +136,21 @@ fn addons_dir(wow: &Path) -> PathBuf { wow.join(FLAVOR).join("Interface").join("
 pub fn addon_dir(wow: &Path) -> PathBuf { addons_dir(wow).join(ADDON) }
 /// Liegt noch das Vorgänger-Addon im Spiel? (würde sonst doppelt Plunder verkaufen usw.)
 pub fn legacy_addon_installed(wow: &Path) -> bool { addons_dir(wow).join(LEGACY_ADDON).join(format!("{LEGACY_ADDON}.toc")).is_file() }
+/// Ist Version a neuer als b? ("0.10.3" > "0.10.2", Teil für Teil als Zahl)
+pub fn version_newer(a: &str, b: &str) -> bool {
+    let parts = |v: &str| v.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).map(|s| s.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    let (x, y) = (parts(a), parts(b));
+    for i in 0..x.len().max(y.len()) {
+        let (m, n) = (x.get(i).copied().unwrap_or(0), y.get(i).copied().unwrap_or(0));
+        if m != n { return m > n; }
+    }
+    false
+}
+/// Mitgeliefertes Addon installieren? Nur wenn im Spiel keins liegt oder das mitgelieferte neuer ist.
+/// Nie zurückstufen: ein neueres Addon im Spiel bleibt, auch wenn die App ein älteres dabeihat.
+pub fn addon_needs_update(have: Option<&str>, ship: Option<&str>) -> bool {
+    match (have, ship) { (_, None) => false, (None, Some(_)) => true, (Some(h), Some(s)) => version_newer(s, h) }
+}
 /// (installierte Version, mitgelieferte Version)
 pub fn addon_versions(wow: &Path) -> (Option<String>, Option<String>) {
     (toc_version(&addon_dir(wow), ADDON), addon_source().and_then(|s| toc_version(&s, ADDON)))
@@ -166,6 +181,24 @@ pub fn install_addon(wow: &Path) -> Result<String, String> {
         }
     }
     Ok(msg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn versions() {
+        assert!(version_newer("0.10.3", "0.10.2"));
+        assert!(version_newer("0.10.10", "0.10.9"));
+        assert!(version_newer("1.0", "0.99.9"));
+        assert!(!version_newer("0.10.2", "0.10.3"));
+        assert!(!version_newer("0.10.2", "0.10.2"));
+        assert!(addon_needs_update(None, Some("0.10.2")));
+        assert!(addon_needs_update(Some("0.10.2"), Some("0.10.3")));
+        assert!(!addon_needs_update(Some("0.10.3"), Some("0.10.2")), "nie zurückstufen");
+        assert!(!addon_needs_update(Some("0.10.3"), Some("0.10.3")));
+        assert!(!addon_needs_update(Some("0.10.3"), None));
+    }
 }
 
 /// Verlauf (Stufe/EP über die Zeit): eine Zeile JSON je Stand, pro Char
