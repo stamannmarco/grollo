@@ -35,7 +35,14 @@ function CreateFrame(kind, name, parent, template)
   frames[#frames+1] = f
   return f
 end
-for i = 1, 5 do _G["GrolloScanTipTextLeft" .. i] = stubObj("l"); _G["GrolloScanTipTextRight" .. i] = stubObj("r") end
+-- Tooltip-Zeilen: MOCK_TIP = { [2] = { "Text", rot? }, … } (sonst leer)
+for i = 1, 5 do
+  local l, r = stubObj("l"), stubObj("r")
+  rawset(l, "GetText", function() return MOCK_TIP and MOCK_TIP[i] and MOCK_TIP[i][1] end)
+  rawset(l, "GetTextColor", function() if MOCK_TIP and MOCK_TIP[i] and MOCK_TIP[i][2] then return 1, 0.125, 0.125 end return 1, 1, 1 end)
+  rawset(r, "IsShown", function() return false end)
+  _G["GrolloScanTipTextLeft" .. i], _G["GrolloScanTipTextRight" .. i] = l, r
+end
 UIParent, WorldFrame, Minimap, GameTooltip = stubObj("UIParent"), stubObj("WorldFrame"), stubObj("Minimap"), stubObj("GameTooltip")
 UISpecialFrames = {}
 BackdropTemplateMixin = {}

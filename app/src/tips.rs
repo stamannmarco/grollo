@@ -109,7 +109,7 @@ fn tips_calc(s: &SnapData) -> Vec<Tip> {
 
     // --- besseres Teil in Taschen/Bank
     if let Some(u) = crate::items::upgrades(s).into_iter().find(|u| u.level_ok) {
-        out.push(Tip { tag: "UPGRADE".into(), text: tf!("{} ist besser als {}: anlegen! (liegt in: {})", "{} beats {}: equip it! (located in: {})", u.name, u.vs, u.where_), src: None, urgent: true });
+        out.push(Tip { tag: "UPGRADE".into(), text: tf!("{} ist besser als {}: anlegen! ({} statt {}, liegt in: {})", "{} beats {}: equip it! ({} instead of {}, located in: {})", u.name, u.vs, u.why_new, if u.why_old.is_empty() { t!("nichts", "nothing").to_string() } else { u.why_old.clone() }, u.where_), src: None, urgent: true });
     }
     // --- Questlog fast voll
     let nq = s.db.get("quests").arr().len();

@@ -31,7 +31,7 @@ Grollo besteht aus zwei Teilen:
 | **Funk** | Ein Porträt deines Charakters liest dir Hinweise vor: fehlende Klassenquests, Reparatur, Quests zum Abgeben, nächster Talentpunkt. |
 | **Hinweise & Tipps** | Leere Plätze, Haltbarkeit, volle Taschen, veraltete Ränge auf den Leisten, lernbare Zauber beim Lehrer, Reiten, Schlafsack. Tipps sind eigene Regeln in `data/tips/*.json` und lassen sich ohne Programmieren erweitern. |
 | **Talente** | Build-Link aus dem Warcraft-Tavern-Talentrechner einfügen, Grollo plant die Reihenfolge der Punkte und zeigt die Bäume wie im Spiel. |
-| **Upgrades** | Bewertet Gegenstände in Taschen und Bank mit Gewichten je Klasse (`data/statweights.json`) und markiert, was besser ist als dein angelegtes Teil. |
+| **Upgrades** | Bewertet Gegenstände in Taschen und Bank mit Gewichten je Klasse und Talentbaum (`data/statweights.json`, Richtwerte) und zeigt, was besser ist als dein angelegtes Teil, mit Begründung. Zählt alle Werte inklusive Anlege-Effekten (Zauberschaden, Heilung, Mana alle 5 Sek., Krit, Treffer, Verteidigung). Was WoW im Tooltip rot markiert (falsche Waffen- oder Rüstungsart), schlägt Grollo nicht vor. |
 | **Quests & Karte** | Questlog nach Gebiet mit Schwierigkeitsfarbe, graue Quests zum Abbrechen, Zonenkarte aus den Spieldaten mit deiner Position und den Questzielen. |
 | **Berufe** | Fortschritt, beste Rezepte zum Skillen, Route aus Guides und Einkaufsliste bis zur nächsten Grenze. |
 | **Als Nächstes** | Talentplan, EP-Booster (Erholung, Essen, Schlafsack), neue Zauber, Dungeon-Planer mit Quests für die Vorbereitung. |

@@ -43,7 +43,7 @@ if GetLocale() == "deDE" then
     sold = "Plunder verkauft: %d Teile für %s", repaired = "Repariert für %s", repairGuild = " (Gildenbank)",
     noMoney = "Zu wenig Gold zum Reparieren (%s)",
     levelUp = "Stufe %d! Beim Lehrer neu: %s", levelUpNoData = "Stufe %d! Schau beim Klassenlehrer vorbei.",
-    upgrade = "Mögliches Upgrade: %s (Gegenstandsstufe %d statt %d)",
+    upgrade = "Besser als deine Ausrüstung: %s (Details in der Grollo-App, Tab Inventar)",
     -- Einstellungen
     optSubtitle = "Begleiter für die Grollo-Desktop-App",
     secMerchant = "Händler", secQuests = "Quests", secDisplay = "Anzeige", secApp = "Grollo-App",
@@ -96,7 +96,7 @@ else
     sold = "Sold junk: %d items for %s", repaired = "Repaired for %s", repairGuild = " (guild bank)",
     noMoney = "Not enough gold to repair (%s)",
     levelUp = "Level %d! New at your trainer: %s", levelUpNoData = "Level %d! Visit your class trainer.",
-    upgrade = "Possible upgrade: %s (item level %d vs %d)",
+    upgrade = "Better than your gear: %s (details in the Grollo app, Inventory tab)",
     optSubtitle = "Companion for the Grollo desktop app",
     secMerchant = "Merchant", secQuests = "Quests", secDisplay = "Display", secApp = "Grollo app",
     sSell = "Sell junk automatically", sSellTip = "Sells grey items as soon as you open a merchant window.",

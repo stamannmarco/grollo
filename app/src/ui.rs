@@ -810,8 +810,7 @@ fn item_list(ui: &mut egui::Ui, items: &[&Lv], id: &str, tryon: Option<(Option<u
 fn tab_inventory(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, trying: Option<u32>, change: &mut Option<Option<(String, u32, String)>>) {
     use grollo::items;
     // ---- Upgrades
-    let class = s.ch().get("classToken").s();
-    let (_, note) = items::weights(class);
+    let (_, note) = items::weights(s);
     let ups = items::upgrades(s);
     section(ui, &format!("Upgrades ({})", ups.len()));
     if ups.is_empty() { dim(ui, t!("Nichts in Taschen oder Bank ist besser als deine Ausrüstung.", "Nothing in your bags or bank beats your gear.")); }
@@ -828,9 +827,12 @@ fn tab_inventory(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, trying: Opti
                 .color(if u.level_ok { QCOL[u.quality.clamp(0, 7) as usize] } else { DIM })).wrap())
                 .on_hover_text(tf!("Wertung {:.1} gegen {:.1} · liegt in: {}", "Score {:.1} vs {:.1} · located in: {}", u.new, u.old, u.where_));
         });
+        // Begründung: was zählt am neuen Teil, was am alten
+        ui.add(egui::Label::new(RichText::new(tf!("   {} ({:.1})  gegen  {} ({:.1})", "   {} ({:.1})  vs  {} ({:.1})",
+            u.why_new, u.new, if u.why_old.is_empty() { t!("nichts", "nothing").to_string() } else { u.why_old.clone() }, u.old)).color(DIM).small()).wrap());
     }
     if trying.is_some() && ui.small_button(t!("Anprobe beenden", "End try-on")).clicked() { *change = Some(None); }
-    ui.label(RichText::new(tf!("Gewichtung {}: {note} · anpassbar in data\\statweights.json", "Weights {}: {note} · adjustable in data\\statweights.json", s.ch().get("class").s())).color(DIM).small());
+    ui.label(RichText::new(tf!("Gewichtung {} ({note}) · Richtwerte, anpassbar in data\\statweights.json", "Weights {} ({note}) · estimates, adjustable in data\\statweights.json", s.ch().get("class").s())).color(DIM).small());
 
     // ---- Aufräumen
     let c = items::cleanup(s);

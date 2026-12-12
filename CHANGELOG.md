@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.10.5
+
+**Ausrüstungs-Bewertung neu (App und Addon, alle Klassen)**
+- Behoben: Teile mit Zauberschaden als Anlege-Effekt wurden zu schlecht bewertet (z. B. Umhang mit "Heilung um bis zu 11 und Schaden um bis zu 4" zählte nur die Intelligenz). Grollo liest jetzt alle Werte der WoW-Schnittstelle und die Tooltip-Zeilen und nimmt je Wert den größeren Fund.
+- Neu bewertet: Heilung, Mana und Gesundheit alle 5 Sek., Krit und Treffer (Nahkampf und Zauber getrennt), Distanz- und Gestalt-Angriffskraft, Verteidigung, Ausweichen, Parieren, Blocken, Zauberschaden je Schule, Fernkampf-DPS getrennt von Nahkampf- und Zauberstab-DPS.
+- Gewichte je Klasse und Talentbaum (Baum mit den meisten Punkten). Bleiben Richtwerte und stehen in data/statweights.json.
+- Was der Char nicht tragen kann, wird nicht vorgeschlagen: zuerst, was WoW im Tooltip rot markiert, sonst die Regeln des Originals (Waffenarten je Klasse, Kette und Platte erst ab 40, Schilde, Nebenhand nur mit Beidhändigkeit, Relikte).
+- Tab Inventar zeigt bei jedem Upgrade die Begründung (welche Werte zählen, neu gegen alt).
+- Die Meldung im Spiel richtet sich nicht mehr nach der Gegenstandsstufe, sondern nach denselben Gewichten wie die App (neue Datei Weights.lua, wird aus statweights.json erzeugt).
+
 ## 0.10.4
 
 **App und Addon**

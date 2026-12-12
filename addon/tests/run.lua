@@ -107,6 +107,29 @@ assert(GrolloDB.mounts and #GrolloDB.mounts.have == 1 and #GrolloDB.mounts.missi
 assert(GrolloDB.mounts.missing[1].source == "Händler: Ogunaro\nOrgrimmar", "Quelltext: " .. tostring(GrolloDB.mounts.missing[1].source))
 assert(GrolloDB.companions and GrolloDB.companions.owned == 1 and GrolloDB.companions.have[1].display == 9041, "Haustiere")
 assert(not FORBIDDEN_EVENTS, "Kampflog angemeldet: das blockiert WoW")
+-- rote Tooltip-Zeilen (nicht tragbar) werden bei Ausrüstung mitgespeichert
+MOCK_TIP = { [2] = { "Kopf  |  Kette", true }, [3] = { "Benötigt Stufe 44", true } }
+NOW = NOW + 120; fire("BAG_UPDATE_DELAYED"); runTimers()
+do
+  local it = GrolloDB.bags[1].items[1]
+  assert(it.red and #it.red == 2 and it.red[1] == "Kopf  |  Kette", "rote Zeilen fehlen")
+end
+MOCK_TIP = nil
+-- Upgrade-Hinweis im Spiel: gleiche Gewichte wie die App, nicht nach Gegenstandsstufe
+do
+  local fake = { character = { classToken = "WARLOCK", level = 43 },
+    equipment = { { slotId = 15, stats = { ITEM_MOD_INTELLECT_SHORT = 9, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 4, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 11, ITEM_MOD_MANA_REGENERATION_SHORT = 4 } } },
+    bags = { { items = { { link = "|Hitem:9001|h", equipLoc = "INVTYPE_CLOAK", minLevel = 0, ilvl = 60, red = {}, stats = { ITEM_MOD_SPIRIT_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 4 } } } } } }
+  ns.CheckUpgrades(fake) -- erster Lauf merkt sich nur, was schon da ist
+  local before = #printed
+  fake.bags[1].items[2] = { link = "|Hitem:9002|h", equipLoc = "INVTYPE_CLOAK", minLevel = 0, ilvl = 70, red = {}, stats = { ITEM_MOD_SPIRIT_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 5 } }
+  fake.bags[1].items[3] = { link = "|Hitem:9003|h", equipLoc = "INVTYPE_CLOAK", minLevel = 0, ilvl = 40, red = {}, stats = { ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = 15 } }
+  fake.bags[1].items[4] = { link = "|Hitem:9004|h", equipLoc = "INVTYPE_CLOAK", minLevel = 0, ilvl = 40, red = { "Leder" }, stats = { ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 30 } }
+  ns.CheckUpgrades(fake)
+  local hits = {}
+  for i = before + 1, #printed do for id in printed[i]:gmatch("item:(%d+)") do hits[#hits + 1] = id end end
+  assert(#hits == 1 and hits[1] == "9003", "Upgrade-Hinweise: " .. table.concat(hits, ","))
+end
 -- Reit-Tipp: Teufelsross steht im Reittier-Journal, nicht im Zauberbuch
 do
   local db = GrolloDB

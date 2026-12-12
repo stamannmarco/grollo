@@ -115,37 +115,100 @@ function ns.OnLevelUp(lvl)
 end
 
 -- ---------------------------------------------------------------- Upgrade-Hinweis
--- Neues Rüstungsteil in der Tasche mit deutlich höherer Gegenstandsstufe als das Angelegte?
+-- Neues Teil in der Tasche besser als das Angelegte? Bewertet mit denselben Gewichten wie die App
+-- (Weights.lua, je Klasse und Talentbaum mit den meisten Punkten), nicht nach Gegenstandsstufe.
 local LOC_SLOTS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 },
   INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
-  INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 } }
--- Rüstungsklassen: 1 Stoff, 2 Leder, 3 Kette, 4 Platte, 6 Schild
-local WEAR = { [2] = { MAGE = false, PRIEST = false, WARLOCK = false },
-  [3] = { HUNTER = true, SHAMAN = true, WARRIOR = true, PALADIN = true },
-  [4] = { WARRIOR = true, PALADIN = true }, [6] = { WARRIOR = true, PALADIN = true, SHAMAN = true } }
-local function canWear(class, it)
-  if it.classID ~= 4 then return false end
-  local sub = it.subclassID
-  if sub == 2 then return WEAR[2][class] ~= false end
-  if WEAR[sub] then return WEAR[sub][class] == true end
-  return sub == 0 or sub == 1
+  INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
+  INVTYPE_WEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 },
+  INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 } }
+
+-- Schnittstellen-Werte -> Schlüssel der Gewichte (wie in der App)
+local API = { ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
+  ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi", RESISTANCE0_NAME = "armor",
+  ITEM_MOD_ATTACK_POWER_SHORT = "ap", ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap", ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "feral_ap",
+  ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp", ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+  ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "sp_shadow", ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = "sp_fire", ITEM_MOD_FROST_DAMAGE_DONE_SHORT = "sp_frost",
+  ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = "sp_arcane", ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = "sp_nature", ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = "sp_holy",
+  ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_HEALTH_REGENERATION_SHORT = "hp5",
+  ITEM_MOD_CRIT_RATING_SHORT = "crit", ITEM_MOD_CRIT_MELEE_RATING_SHORT = "crit", ITEM_MOD_CRIT_RANGED_RATING_SHORT = "crit", ITEM_MOD_CRIT_SPELL_RATING_SHORT = "spell_crit",
+  ITEM_MOD_HIT_RATING_SHORT = "hit", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hit", ITEM_MOD_HIT_RANGED_RATING_SHORT = "hit", ITEM_MOD_HIT_SPELL_RATING_SHORT = "spell_hit",
+  ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "defense", ITEM_MOD_DODGE_RATING_SHORT = "dodge", ITEM_MOD_PARRY_RATING_SHORT = "parry",
+  ITEM_MOD_BLOCK_RATING_SHORT = "block", ITEM_MOD_BLOCK_VALUE_SHORT = "block_value", ITEM_MOD_SPELL_PENETRATION_SHORT = "spell_pen" }
+
+local function dpsKey(it)
+  if it.classID == 2 and it.subclassID == 19 then return "wand_dps" end
+  if it.classID == 2 and (it.subclassID == 2 or it.subclassID == 3 or it.subclassID == 16 or it.subclassID == 18) then return "ranged_dps" end
+  return "weapon_dps"
 end
+
+local function itemScore(it, w)
+  local sum = 0
+  for k, v in pairs(it.stats or {}) do
+    if k == "ITEM_MOD_SPELL_POWER_SHORT" then sum = sum + v * ((w.sp or 0) + (w.heal or 0))
+    elseif k == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then sum = sum + v * (w[dpsKey(it)] or 0)
+    elseif API[k] then sum = sum + v * (w[API[k]] or 0) end
+  end
+  return sum
+end
+
+-- Talentbaum mit den meisten Punkten (Bäume nach X-Position wie im Spiel)
+local function treePoints(db)
+  local nodes = {}
+  for _, t in ipairs(db.talents and db.talents.traits and db.talents.traits.trees or {}) do
+    for _, n in ipairs(t.nodes or {}) do nodes[#nodes + 1] = n end
+  end
+  local xs, seen = {}, {}
+  for _, n in ipairs(nodes) do if n.posX and not seen[n.posX] then seen[n.posX] = true; xs[#xs + 1] = n.posX end end
+  table.sort(xs)
+  local bases = {}
+  for i, x in ipairs(xs) do if i == 1 or x - xs[i - 1] > 1200 then bases[#bases + 1] = x end end
+  local pts = { 0, 0, 0 }
+  for _, n in ipairs(nodes) do
+    local tree
+    for i, b in ipairs(bases) do if (n.posX or 0) >= b then tree = i end end
+    if tree and tree <= 3 then pts[tree] = pts[tree] + (n.activeRank or 0) end
+  end
+  return pts
+end
+
+function ns.WeightsFor(db)
+  local specs = ns.WEIGHTS and ns.WEIGHTS[(db.character or {}).classToken or ""]
+  if not specs then return nil end
+  local pts, best = treePoints(db), nil
+  for i = 1, 3 do if pts[i] > 0 and (not best or pts[i] > pts[best]) then best = i end end
+  for _, sp in ipairs(specs) do if best and sp.tree == best then return sp.w end end
+  for _, sp in ipairs(specs) do if sp.default then return sp.w end end
+  return specs[1] and specs[1].w
+end
+
+-- Kann der Char das tragen? WoW markiert es im Tooltip rot (außer der Stufe, die prüfen wir selbst)
+local function wearable(it)
+  for _, line in ipairs(it.red or {}) do
+    if not (line:find("^Benötigt Stufe") or line:find("^Requires Level")) then return false end
+  end
+  return true
+end
+
 local seenLinks
 function ns.CheckUpgrades(db)
   local first = seenLinks == nil
   seenLinks = seenLinks or {}
   local ch = db.character or {}
-  local eqIlvl = {}
-  for _, e in ipairs(db.equipment or {}) do if e.slotId then eqIlvl[e.slotId] = (not e.empty and e.ilvl) or 0 end end
+  local w = ns.WeightsFor(db)
+  local eqScore = {}
+  for _, e in ipairs(db.equipment or {}) do
+    if e.slotId then eqScore[e.slotId] = (not e.empty and w and itemScore(e, w)) or 0 end
+  end
   for _, b in ipairs(db.bags or {}) do
     for _, it in ipairs(b.items or {}) do
       if it.link and not seenLinks[it.link] then
         seenLinks[it.link] = true
         local slots = it.equipLoc and LOC_SLOTS[it.equipLoc]
-        if not first and ns.opt().notify and slots and (it.minLevel or 0) <= (ch.level or 0) and canWear(ch.classToken, it) and it.ilvl then
-          local worst
-          for _, sl in ipairs(slots) do local v = eqIlvl[sl] or 0; if not worst or v < worst then worst = v end end
-          if worst and it.ilvl >= worst + 3 then ns.notice(L.upgrade:format(it.link, it.ilvl, worst), false) end
+        if not first and w and ns.opt().notify and slots and (it.minLevel or 0) <= (ch.level or 0) and it.red and wearable(it) then
+          local new, worst = itemScore(it, w), nil
+          for _, sl in ipairs(slots) do local v = eqScore[sl] or 0; if not worst or v < worst then worst = v end end
+          if new > 0 and worst and new > worst * 1.02 + 0.5 then ns.notice(L.upgrade:format(it.link), false) end
         end
       end
     end

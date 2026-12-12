@@ -6,37 +6,52 @@ local S, ST, call, run = ns.S, ns.ST, ns.call, ns.run
 local tip = CreateFrame("GameTooltip", "GrolloScanTip", nil, "GameTooltipTemplate")
 local tipCache = {}
 
+-- Rot gefärbter Text im Tooltip = "kannst du nicht benutzen" (Waffenart, Rüstungsart, Klasse, Stufe)
+local function isRed(fs)
+  if not (fs and fs.GetTextColor) then return false end
+  local r, g, b = call(fs.GetTextColor, fs)
+  r, g, b = S(r), S(g), S(b)
+  return type(r) == "number" and type(g) == "number" and type(b) == "number" and r > 0.9 and g < 0.3 and b < 0.3
+end
+
 local function readTip(startLine)
-  local lines = {}
+  local lines, red = {}, {}
   for n = startLine or 1, tip:NumLines() do
     local l = _G["GrolloScanTipTextLeft" .. n]
     local r = _G["GrolloScanTipTextRight" .. n]
     local t = l and S(l:GetText())
     local rt = r and r:IsShown() and S(r:GetText())
     if type(t) == "string" and t ~= "" then
-      if type(rt) == "string" and rt ~= "" then t = t .. "  |  " .. rt end
+      if isRed(l) then red[#red + 1] = t end
+      if type(rt) == "string" and rt ~= "" then
+        if isRed(r) then red[#red + 1] = rt end
+        t = t .. "  |  " .. rt
+      end
       lines[#lines + 1] = t
     end
   end
-  return lines
+  return lines, red
 end
 
 local function tipFor(setter, ...)
   tip:SetOwner(WorldFrame, "ANCHOR_NONE")
   tip:ClearLines()
   local ok = pcall(tip[setter], tip, ...)
-  local lines = ok and readTip(2) or nil
+  local lines, red
+  if ok then lines, red = readTip(2) end
   tip:Hide()
-  if lines and #lines == 0 then lines = nil end
-  return lines
+  if lines and #lines == 0 then lines, red = nil, nil end
+  return lines, red
 end
 
+-- Tooltip-Zeilen und die roten davon (leere Liste = WoW hat nichts rot markiert)
 local function tooltipLines(link)
   if not link then return nil end
-  if tipCache[link] then return tipCache[link] end
-  local lines = tipFor("SetHyperlink", link)
-  if lines then tipCache[link] = lines end
-  return lines
+  local c = tipCache[link]
+  if c then return c[1], c[2] end
+  local lines, red = tipFor("SetHyperlink", link)
+  if lines then tipCache[link] = { lines, red } end
+  return lines, red
 end
 
 local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -63,12 +78,14 @@ local function itemData(link, count)
   link = S(link)
   if type(link) ~= "string" then return nil end
   local name, _, quality, ilvl, minLvl, itype, isub, _, equipLoc, _, sellPrice, classID, subclassID = call(GetInfo, link)
+  local lines, red = tooltipLines(link)
   return {
     id = tonumber(link:match("item:(%d+)")), name = name, link = link, count = count or 1,
     quality = quality, ilvl = ilvl, minLevel = minLvl, type = itype, subtype = isub,
     classID = classID, subclassID = subclassID,
     equipLoc = (equipLoc ~= "" and equipLoc) or nil, sellPriceCopper = sellPrice,
-    tooltip = tooltipLines(link), stats = itemStats(link),
+    tooltip = lines, stats = itemStats(link),
+    red = (equipLoc and equipLoc ~= "" and lines) and red or nil, -- nur für Ausrüstung: was rot ist, kann der Char nicht tragen
   }
 end
 
