@@ -5,15 +5,15 @@
 1. Neues, **öffentliches** Repository anlegen, z. B. `grollo` (ohne README, das ist schon da).
 2. Lokal im Projektordner:
    ```powershell
-   git remote add origin https://github.com/<dein-name>/grollo.git
+   git remote add origin https://github.com/stamannmarco/grollo.git
    git push -u origin main
    ```
 3. **Buy Me a Coffee** einrichten (buymeacoffee.com), dann an zwei Stellen den Namen eintragen:
-   - `.github/FUNDING.yml` → `buy_me_a_coffee: <name>` (zeigt den „Sponsor“-Knopf im Repo)
+   - `.github/FUNDING.yml` → `buy_me_a_coffee: stamannmarco` (zeigt den „Sponsor“-Knopf im Repo)
    - `README.md` → Link unter „Unterstützen“
 4. Damit die App im Infofenster auf die Spendenseite verlinkt: in GitHub unter
    *Settings → Secrets and variables → Actions → Variables* die Variable
-   `DONATE_URL` = `https://www.buymeacoffee.com/<name>` anlegen. Den Link zur Projektseite
+   `DONATE_URL` = `https://www.buymeacoffee.com/stamannmarco` anlegen. Den Link zur Projektseite
    setzt der Build automatisch.
 
 ## 2. Ein Release machen

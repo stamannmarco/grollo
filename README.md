@@ -119,7 +119,7 @@ Für Tests ohne Spiel gibt es Umgebungsvariablen: `GROLLO_SNAPSHOT=<Pfad zu Grol
 
 Grollo ist kostenlos und bleibt es. Wenn es dir beim Leveln hilft, freue ich mich über einen Kaffee:
 
-<a href="https://www.buymeacoffee.com/DEIN-NAME"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-6fd36a?style=for-the-badge" alt="Buy me a coffee"></a>
+<a href="https://www.buymeacoffee.com/stamannmarco"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-6fd36a?style=for-the-badge" alt="Buy me a coffee"></a>
 
 Fehler und Ideen gern als [Issue](../../issues).
 
