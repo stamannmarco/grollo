@@ -101,25 +101,25 @@ fn tips_calc(s: &SnapData) -> Vec<Tip> {
         if known < rs.len() { learn.push(name.clone()); cost += rs.iter().skip(known).map(|r| r.1).sum::<i64>(); }
     }
     if !learn.is_empty() {
-        out.push(Tip { tag: "LEHRER".into(), text: tf!("{} Zauber beim Lehrer lernbar ({}): {}", "{} spells to learn at your trainer ({}): {}", learn.len(), money(cost), learn.join(", ")), src: None, urgent: true });
+        out.push(Tip { tag: "LEHRER".into(), text: tf!("Beim Lehrer warten {} Zauber ({}): {}", "{} spells to learn at your trainer ({}): {}", learn.len(), money(cost), learn.join(", ")), src: None, urgent: true });
     } else if lvl % 2 == 0 && s.db.get("trainers").entries().is_empty() {
-        out.push(Tip { tag: "LEHRER".into(), text: "Gerade Stufe: beim Klassenlehrer gibt es neue Zauber. Öffne einmal sein Fenster, dann zeigt Grollo genau, welche.".into(), src: None, urgent: false });
+        out.push(Tip { tag: "LEHRER".into(), text: "Es gibt neue Zauber beim Klassenlehrer. Sprich ihn einmal an, dann weiß ich, welche.".into(), src: None, urgent: false });
     }
 
 
     // --- besseres Teil in Taschen/Bank
     if let Some(u) = crate::items::upgrades(s).into_iter().find(|u| u.level_ok) {
-        out.push(Tip { tag: "UPGRADE".into(), text: tf!("{} ist besser als {}: anlegen! ({} statt {}, liegt in: {})", "{} beats {}: equip it! ({} instead of {}, located in: {})", u.name, u.vs, u.why_new, if u.why_old.is_empty() { t!("nichts", "nothing").to_string() } else { u.why_old.clone() }, u.where_), src: None, urgent: true });
+        out.push(Tip { tag: "UPGRADE".into(), text: tf!("Zieh {} an, ist besser als {} ({} statt {}). Liegt in: {}", "{} beats {}: equip it! ({} instead of {}, located in: {})", u.name, u.vs, u.why_new, if u.why_old.is_empty() { t!("nichts", "nothing").to_string() } else { u.why_old.clone() }, u.where_), src: None, urgent: true });
     }
     // --- Questlog fast voll
     let nq = s.db.get("quests").arr().len();
-    if nq >= 22 { out.push(Tip { tag: "QUESTLOG".into(), text: tf!("Questlog sehr voll ({nq} Quests): graue Quests abbrechen (Tab Quests)", "Quest log very full ({nq} quests): abandon grey quests (Quests tab)"), src: None, urgent: false }); }
+    if nq >= 22 { out.push(Tip { tag: "QUESTLOG".into(), text: tf!("{nq} Quests im Log. Wirf die grauen raus.", "Quest log very full ({nq} quests): abandon grey quests (Quests tab)"), src: None, urgent: false }); }
 
     // --- Berufe an der Grenze
     for sk in s.db.get("skills").arr() {
         let (r, m) = (sk.get("rank").i(), sk.get("max").i());
         if m > 0 && r >= m && m < 300 && crate::guide::guide_for(sk.get("name").s()).is_some() {
-            out.push(Tip { tag: "BERUF".into(), text: tf!("{} steht bei {r}/{m}: nächste Stufe beim Berufslehrer lernen", "{} is at {r}/{m}: learn the next tier at the profession trainer", sk.get("name").s()), src: None, urgent: false });
+            out.push(Tip { tag: "BERUF".into(), text: tf!("{} ist mit {r}/{m} voll. Ab zum Lehrer.", "{} is at {r}/{m}: learn the next tier at the profession trainer", sk.get("name").s()), src: None, urgent: false });
         }
     }
     out

@@ -8,14 +8,14 @@
   <a href="#unterstuetzen"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-6fd36a?style=for-the-badge"></a>
 </p>
 
-**Grollo** ist ein Fenster neben dem Spiel: dein Charakter als echtes 3D-Modell aus deiner eigenen WoW-Installation, dazu alles, was du beim Leveln in **WoW Forever** wissen willst. Was fehlt noch, was lohnt sich, wo musst du hin.
+**Grollo** läuft auf dem zweiten Monitor neben **WoW Forever**. Du siehst deinen Char in 3D und daneben, was gerade ansteht: Quests, Talente, bessere Ausrüstung, Berufe.
 
 Grollo besteht aus zwei Teilen:
 
-- **Die App** (Windows) zeigt deinen Charakter in 3D mit Ausrüstung, Animationen und Klasseneffekten, daneben Hinweise, Talentplan, Upgrades, Quests mit Karte, Berufe, Sitzungen und Verlauf.
-- **Das Addon** sammelt im Spiel die Daten für die App, zeigt ein kleines Tipp-Fenster, verkauft Plunder, repariert und hat einen Minimap-Button, mit dem du die Daten für die App speicherst.
+- **Die App** (Windows) ist das Fenster selbst.
+- **Das Addon** holt die Daten aus dem Spiel. Nebenbei verkauft es Plunder, repariert und zeigt ein kleines Tipp-Fenster.
 
-> Grollo liest deine Spieldaten nur. Es verändert keine Spieldateien und spielt nicht für dich.
+> Grollo ändert nichts an deinen Spieldateien und spielt nicht für dich.
 
 <p align="center">
   <img src="docs/img/screenshot-uebersicht.jpg" alt="Grollo: Übersicht mit 3D-Charakter, Funk und Hinweisen" width="100%">
@@ -27,17 +27,17 @@ Grollo besteht aus zwei Teilen:
 
 | | |
 |---|---|
-| **3D-Charakter** | Modell, Aussehen (wie beim Barbier) und Ausrüstung aus deiner WoW-Installation, vor der Kulisse der Charakterauswahl deines Volkes. Alle Völker inklusive Himmelsgeborene, Hexenmeister-Dämon oder Jägertier daneben. 19 Animationen, drehen und zoomen mit der Maus, Gegenstände aus den Taschen anprobieren. |
-| **Funk** | Ein Porträt deines Charakters liest dir Hinweise vor: fehlende Klassenquests, Reparatur, Quests zum Abgeben, nächster Talentpunkt. |
-| **Hinweise & Tipps** | Leere Plätze, Haltbarkeit, volle Taschen, veraltete Ränge auf den Leisten, lernbare Zauber beim Lehrer, Reiten, Schlafsack. Tipps sind eigene Regeln in `data/tips/*.json` und lassen sich ohne Programmieren erweitern. |
-| **Talente** | Build-Link aus dem Warcraft-Tavern-Talentrechner einfügen, Grollo plant die Reihenfolge der Punkte und zeigt die Bäume wie im Spiel. |
-| **Upgrades** | Bewertet Gegenstände in Taschen und Bank mit Gewichten je Klasse und Talentbaum (`data/statweights.json`, Richtwerte) und zeigt, was besser ist als dein angelegtes Teil, mit Begründung. Zählt alle Werte inklusive Anlege-Effekten (Zauberschaden, Heilung, Mana alle 5 Sek., Krit, Treffer, Verteidigung). Was WoW im Tooltip rot markiert (falsche Waffen- oder Rüstungsart), schlägt Grollo nicht vor. |
-| **Quests & Karte** | Questlog nach Gebiet mit Schwierigkeitsfarbe, graue Quests zum Abbrechen, Zonenkarte aus den Spieldaten mit deiner Position und den Questzielen. |
-| **Berufe** | Fortschritt, beste Rezepte zum Skillen, Route aus Guides und Einkaufsliste bis zur nächsten Grenze. |
+| **3D-Charakter** | Dein Char mit seiner Ausrüstung vor der Kulisse aus der Charakterauswahl. Geht mit allen Völkern, auch Himmelsgeborenen. Dämon oder Jägertier steht daneben. Du kannst Sachen aus den Taschen anprobieren und ihn tanzen lassen. |
+| **Funk** | Dein Char sagt dir unten im Bild, was ansteht: Klassenquest vergessen, Rüstung kaputt, Quest fertig. |
+| **Hinweise & Tipps** | Leere Plätze, volle Taschen, alte Zauberränge auf den Leisten, neue Zauber beim Lehrer. Eigene Tipps kannst du in `data/tips/*.json` ergänzen. |
+| **Talente** | Link aus dem Talentrechner von Warcraft Tavern einfügen, dann sagt dir Grollo bei jedem Punkt, wohin damit. |
+| **Upgrades** | Findet in Taschen und Bank Sachen, die für deine Klasse und Skillung besser sind als das, was du anhast. Die Gewichtung ist geschätzt und steht in `data/statweights.json`, wenn du sie ändern willst. |
+| **Quests & Karte** | Questlog nach Gebiet und die Karte der Zone mit deinen Zielen. Graue Quests stehen extra. |
+| **Berufe** | Was du als Nächstes herstellst und was du dafür einkaufen musst. |
 | **Als Nächstes** | Talentplan, EP-Booster (Erholung, Essen, Schlafsack), neue Zauber, Dungeon-Planer mit Quests für die Vorbereitung. |
-| **Sitzungen & Verlauf** | EP pro Stunde (auf 60: Gold pro Stunde) je Sitzung, Kills, Quests, Tode, Spielzeit je Stufe, Dungeon- und Raid-Läufe mit Bossen. Alles erfasst das Grollo-Addon selbst. |
-| **Sammlung** | Alle Fraktionen mit Rufstufe und Fortschritt, deine Reittiere und Haustiere (kontoweit) mit Suche und dem, was noch fehlt, samt Fundort. Jedes Reittier und Haustier lässt sich im 3D-Bild neben deinem Char ansehen. |
-| **Endgame** | Ab Stufe 60: Raids und deine IDs, Onyxia-Zugang, Dungeon-Schlüssel, Ruf mit Hinweisen zu den wichtigen Fraktionen, Sparziel episches Reittier, Währungen, Legacy-Punkte über Berufe, Wochenquest und alle deine Chars mit Gold auf einen Blick. |
+| **Sitzungen & Verlauf** | EP pro Stunde, auf 60 Gold pro Stunde. Dazu Kills, Tode, Zeit pro Stufe und deine Dungeon-Läufe. |
+| **Sammlung** | Ruf, Reittiere und Haustiere. Bei dem, was dir fehlt, steht dabei, wo es das gibt. Ansehen kannst du alles in 3D. |
+| **Endgame** | Raid-IDs, Onyxia-Zugang, Schlüssel, wichtiger Ruf, Gold fürs epische Reittier und deine anderen Chars. |
 | **Deutsch & Englisch** | Die Oberfläche folgt der Sprache deines Spiels und lässt sich im Infofenster (ℹ oben rechts) umschalten. |
 
 <table>

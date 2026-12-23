@@ -9,7 +9,8 @@
 **Setup**
 - Prüft vor dem Installieren und Deinstallieren, ob Grollo noch läuft, und bittet darum, das Fenster zu schließen. Bisher konnte dabei unbemerkt die alte Version liegen bleiben.
 
-Das Addon ist bis auf die Versionsnummer unverändert.
+**Texte**
+- Viele Hinweise in App und Addon sind kürzer und klingen weniger nach Handbuch.
 
 ## 0.10.5
 

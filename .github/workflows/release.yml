@@ -39,8 +39,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app
+      # --release wie beim Bauen danach, sonst wird Bevy zweimal übersetzt
       - name: Tests
-        run: cargo test --locked
+        run: cargo test --release --locked
         working-directory: app
       - name: Bauen
         run: cargo build --release --locked --bin grollo

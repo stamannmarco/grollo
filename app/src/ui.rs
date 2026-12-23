@@ -348,7 +348,7 @@ fn setup_screen(ui: &mut egui::Ui, st: &mut UiState) {
                 st.setup_msg = t!("WoW-Ordner gespeichert.", "WoW folder saved.").into();
             }
         });
-        ui.horizontal(|ui| { ui.add_space(30.0); dim(ui, t!("Der Ordner, in dem _forever_ und Data liegen. Die App liest dort nur, sie ändert nichts am Spiel.", "The folder that contains _forever_ and Data. The app only reads there and never changes the game.")); });
+        ui.horizontal(|ui| { ui.add_space(30.0); dim(ui, t!("Das ist der Ordner mit _forever_ und Data drin. Grollo liest da nur.", "The folder that contains _forever_ and Data. The app only reads there and never changes the game.")); });
         // 2. Addon
         ui.add_space(8.0);
         step(ui, "2", t!("Addon ins Spiel kopieren", "Copy the addon into the game"));
@@ -368,13 +368,13 @@ fn setup_screen(ui: &mut egui::Ui, st: &mut UiState) {
                     st.setup_msg = profile::install_addon(&wow).unwrap_or_else(|e| tf!("Fehler: {e}", "Error: {e}"));
                 }
             } else {
-                dim(ui, t!("Geht, sobald der WoW-Ordner stimmt.", "Available once the WoW folder is set."));
+                dim(ui, t!("Erst den WoW-Ordner einstellen.", "Available once the WoW folder is set."));
             }
         });
         // 3. Spiel
         ui.add_space(8.0);
         step(ui, "3", t!("Im Spiel einmal speichern", "Save once in game"));
-        ui.horizontal(|ui| { ui.add_space(30.0); dim(ui, t!("Einloggen, Addon „Grollo“ aktiv lassen und auf den Grollo-Button an der Minimap klicken (oder /grollo speichern). Danach:", "Log in, keep the \"Grollo\" addon enabled and click the Grollo minimap button (or type /grollo save). Then:")); });
+        ui.horizontal(|ui| { ui.add_space(30.0); dim(ui, t!("Einloggen und den Grollo-Button an der Minimap klicken (oder /grollo speichern). Dann hier:", "Log in, keep the \"Grollo\" addon enabled and click the Grollo minimap button (or type /grollo save). Then:")); });
         ui.horizontal(|ui| {
             ui.add_space(30.0);
             if ui.add(egui::Button::new(RichText::new(t!("Neu laden", "Reload")).font(semibold(14.0)).color(Color32::BLACK)).fill(GOLD)).clicked() {
@@ -399,7 +399,7 @@ fn about_window(ctx: &egui::Context, st: &mut UiState) {
                 });
             });
             ui.add_space(6.0);
-            dim(ui, t!("Grollo liest deine WoW-Installation und die Daten des Grollo-Addons nur. Es verändert keine Spieldateien und automatisiert nichts im Spiel.", "Grollo only reads your WoW installation and the data of the Grollo addon. It never changes game files and automates nothing in the game."));
+            dim(ui, t!("Grollo liest deinen WoW-Ordner und das, was das Addon speichert. An den Spieldateien ändert es nichts.", "Grollo only reads your WoW installation and the data of the Grollo addon. It never changes game files and automates nothing in the game."));
             ui.add_space(6.0);
             // Sprache umschalten (wird in config.txt gemerkt)
             ui.horizontal(|ui| {
@@ -459,7 +459,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                         ui.add(egui::Spinner::new().size(18.0).color(GOLD));
                         ui.label(RichText::new(&msg).color(TEXT).size(15.0));
                     });
-                    ui.label(RichText::new(t!("Spieldaten werden nur gelesen, nichts wird verändert.", "Game data is only read, nothing is changed.")).color(DIM));
+                    ui.label(RichText::new(t!("Grollo liest nur mit.", "Game data is only read, nothing is changed.")).color(DIM));
                 }
                 ui.add_space(10.0);
                 ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).color(DIM).small());
@@ -537,7 +537,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                 let fresh = st.reloaded_at.is_some_and(|t| t.elapsed().as_secs_f32() < 4.0);
                 let at = snap.mtime.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
                 ui.label(RichText::new(if fresh { t!("● neue Daten", "● new data").to_string() } else { tf!("Stand {}", "Data from {}", fmt_time(at)) }).color(if fresh { GREEN } else { DIM }).small())
-                    .on_hover_text(t!("Stand der Addon-Daten. Neue Daten kommen, wenn du im Spiel auf den Grollo-Button an der Minimap klickst (lädt die Oberfläche neu) oder dich ausloggst.", "Time of the addon data. New data arrives when you click the Grollo minimap button in game (reloads the interface) or log out."));
+                    .on_hover_text(t!("So alt sind die Daten aus dem Spiel. Für neue den Grollo-Button an der Minimap klicken oder ausloggen.", "Time of the addon data. New data arrives when you click the Grollo minimap button in game (reloads the interface) or log out."));
                 ui.add_space(6.0);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| money_rich(ui, ch_lv.get("moneyCopper").i()));
             });
@@ -549,8 +549,8 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
                 ui.horizontal(|ui| {
                     let t = match have {
                         Some(h) if h != ship => tf!("Addon v{ship} liegt bei (im Spiel: v{h})", "Addon v{ship} is included (in game: v{h})"),
-                        Some(_) => t!("Altes Addon (Vorgängerversion) liegt noch im Spiel", "The old addon (previous version) is still in the game").to_string(),
-                        None if *legacy => t!("Neues Grollo-Addon bereit: ersetzt das alte Addon", "New Grollo addon ready: replaces the old addon").to_string(),
+                        Some(_) => t!("Im Spiel liegt noch das alte Addon", "The old addon (previous version) is still in the game").to_string(),
+                        None if *legacy => t!("Neue Addon-Version ist da", "New Grollo addon ready: replaces the old addon").to_string(),
                         None => tf!("Addon v{ship} ist noch nicht im Spiel installiert", "Addon v{ship} is not installed in the game yet"),
                     };
                     ui.label(RichText::new(t).color(GOLD));
@@ -645,7 +645,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
             egui::Frame::new().fill(SURFACE.gamma_multiply(0.92)).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(14.0).show(ui, |ui| {
                 ui.set_width(440.0);
                 ui.label(RichText::new(t!("3D-Ansicht nicht verfügbar", "3D view not available")).font(semibold(15.0)).color(GOLD));
-                dim(ui, t!("Die Spieldaten ließen sich nicht lesen. Alles rechts funktioniert trotzdem.", "The game data could not be read. Everything on the right still works."));
+                dim(ui, t!("Ich komme nicht an die Spieldaten. Rechts geht alles wie immer.", "The game data could not be read. Everything on the right still works."));
                 ui.label(RichText::new(err).color(DIM).small());
             });
         });
@@ -813,13 +813,13 @@ fn tab_inventory(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, trying: Opti
     let (_, note) = items::weights(s);
     let ups = items::upgrades(s);
     section(ui, &format!("Upgrades ({})", ups.len()));
-    if ups.is_empty() { dim(ui, t!("Nichts in Taschen oder Bank ist besser als deine Ausrüstung.", "Nothing in your bags or bank beats your gear.")); }
+    if ups.is_empty() { dim(ui, t!("In Taschen und Bank liegt gerade nichts Besseres.", "Nothing in your bags or bank beats your gear.")); }
     for u in ups.iter().take(8) {
         let gain = if u.old > 0.0 { format!("+{:.0} %", (u.new / u.old - 1.0) * 100.0) } else { t!("neu", "new").into() };
         ui.horizontal_top(|ui| {
             // Anprobieren: das Teil im 3D-Bild anziehen (nur Ansicht, im Spiel ändert sich nichts)
             let on = trying == Some(u.id as u32);
-            if ui.selectable_label(on, if on { t!("✓ angezogen", "✓ wearing") } else { t!("Anprobieren", "Try on") }).on_hover_text(t!("Im 3D-Bild anziehen, nur Vorschau", "Wear it in the 3D view, preview only")).clicked() {
+            if ui.selectable_label(on, if on { t!("✓ angezogen", "✓ wearing") } else { t!("Anprobieren", "Try on") }).on_hover_text(t!("Zieht es nur hier im Bild an", "Wear it in the 3D view, preview only")).clicked() {
                 *change = Some(if on { None } else { Some((u.loc.clone(), u.id as u32, u.name.clone())) });
             }
             badge(ui, &gain, GREEN);
@@ -842,10 +842,10 @@ fn tab_inventory(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, trying: Opti
         ui.add(egui::Label::new(RichText::new(format!("{}: {}", t!("Beim Händler verkaufen", "Sell at a vendor"), c.junk.iter().map(|j| format!("{} ×{} ({})", j.0, j.1, money(j.2))).collect::<Vec<_>>().join(", "))).color(TEXT)).wrap());
     }
     if !c.unused_mats.is_empty() {
-        ui.add(egui::Label::new(RichText::new(format!("{}: {}", t!("Handwerkswaren ohne Rezept bei dir (Bank oder Auktionshaus?)", "Trade goods you have no recipe for (bank or auction house?)"), c.unused_mats.iter().map(|m| format!("{} ×{}", m.0, m.1)).collect::<Vec<_>>().join(", "))).color(Color32::from_rgb(190, 150, 90))).wrap());
+        ui.add(egui::Label::new(RichText::new(format!("{}: {}", t!("Brauchst du für kein Rezept (Bank oder AH)", "Trade goods you have no recipe for (bank or auction house?)"), c.unused_mats.iter().map(|m| format!("{} ×{}", m.0, m.1)).collect::<Vec<_>>().join(", "))).color(Color32::from_rgb(190, 150, 90))).wrap());
     }
     if !c.needed_mats.is_empty() {
-        ui.add(egui::Label::new(RichText::new(format!("{}: {}", t!("Behalten (Berufsroute)", "Keep (profession route)"), c.needed_mats.iter().map(|m| format!("{} {}/{}", m.0, m.1, m.2)).collect::<Vec<_>>().join(", "))).color(GREEN)).wrap());
+        ui.add(egui::Label::new(RichText::new(format!("{}: {}", t!("Behalten, brauchst du noch zum Skillen", "Keep (profession route)"), c.needed_mats.iter().map(|m| format!("{} {}/{}", m.0, m.1, m.2)).collect::<Vec<_>>().join(", "))).color(GREEN)).wrap());
     }
 
     let (free, slots) = s.bag_free();
@@ -853,7 +853,7 @@ fn tab_inventory(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, trying: Opti
     item_list(ui, &s.bag_items(), "bags", Some((trying, change)));
     let bank_at = s.db.get("bankUpdated").s();
     section(ui, &if bank_at.is_empty() { "Bank".to_string() } else { tf!("Bank (Stand {bank_at})", "Bank (as of {bank_at})") });
-    if s.bank_items().is_empty() { dim(ui, t!("Noch keine Bankdaten. Einmal im Spiel die Bank öffnen.", "No bank data yet. Open your bank in game once.")); }
+    if s.bank_items().is_empty() { dim(ui, t!("Deine Bank kenne ich noch nicht. Mach sie im Spiel einmal auf.", "No bank data yet. Open your bank in game once.")); }
     item_list(ui, &s.bank_items(), "bank", None);
 }
 
@@ -862,7 +862,7 @@ fn tab_talents(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, input: &mut St
     let class = s.ch().get("classToken").s().to_lowercase();
     // ---- Import
     section(ui, t!("Build importieren", "Import a build"));
-    dim(ui, t!("Build im Talentrechner zusammenklicken (die Reihenfolge der Klicks ist die Reihenfolge der Punkte), Link kopieren und hier einfügen. Der Plan bestimmt dann „Nächster Punkt“ in Übersicht, Funk und „Als Nächstes“.", "Click your build together in the talent calculator (the order of clicks is the order of points), copy the link and paste it here. The plan then drives \"next point\" in Overview, Radio and Next up."));
+    dim(ui, t!("Klick dir den Build im Talentrechner zusammen, und zwar in der Reihenfolge, in der du skillen willst. Dann den Link hier rein.", "Click your build together in the talent calculator (the order of clicks is the order of points), copy the link and paste it here. The plan then drives \"next point\" in Overview, Radio and Next up."));
     ui.horizontal(|ui| {
         ui.hyperlink_to(RichText::new(t!("↗ Warcraft Tavern Talentrechner", "↗ Warcraft Tavern talent calculator")).color(CYAN), format!("https://www.warcrafttavern.com/forever/tools/talent-calculator/{class}/"));
         ui.label(RichText::new(t!("· Guides mit Build-Links: Warcraft Tavern Leveling-Guides", "· Guides with build links: Warcraft Tavern leveling guides")).color(DIM).small());
@@ -873,14 +873,14 @@ fn tab_talents(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, input: &mut St
             match guide::parse_talent_code(input) {
                 Some(code) => {
                     let (pts, miss) = guide::decode_talents(s, &code);
-                    if pts.is_empty() { *msg = t!("Code erkannt, aber kein Talent passt. Link für eine andere Klasse?", "Code recognized, but no talent matches. Link for another class?").into(); }
+                    if pts.is_empty() { *msg = t!("Da passt kein Talent zu deinem Char. Ist der Link für eine andere Klasse?", "Code recognized, but no talent matches. Link for another class?").into(); }
                     else {
                         grollo::profile::set_talent_code(Some(&code));
                         *msg = tf!("✓ Plan übernommen: {} Punkte{}", "✓ Plan applied: {} points{}", pts.len(), if miss.is_empty() { String::new() } else { tf!(" ({} Felder unbekannt)", " ({} unknown fields)", miss.len()) });
                         input.clear();
                     }
                 }
-                None => *msg = t!("Kein Build-Code gefunden. Erwartet: Link mit #?t=… oder der Code selbst (z. B. A0011…).", "No build code found. Expected: a link with #?t=… or the code itself (e.g. A0011…).").into(),
+                None => *msg = t!("Da ist kein Build drin. Der Link muss #?t=… enthalten, oder du nimmst nur den Code (z. B. A0011…).", "No build code found. Expected: a link with #?t=… or the code itself (e.g. A0011…).").into(),
             }
         }
         if grollo::profile::talent_code().is_some() && ui.button(t!("Plan löschen", "Delete plan")).clicked() { grollo::profile::set_talent_code(None); *msg = t!("Eigener Plan gelöscht.", "Custom plan deleted.").into(); }
@@ -1006,7 +1006,7 @@ fn tab_map(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, tex: Option<&(u32,
     let poi = s.db.get("questPOI");
     if pos.is_nil() && poi.is_nil() {
         section(ui, t!("Karte", "Map"));
-        dim(ui, t!("Noch keine Kartendaten. Das Addon speichert deine Position und die Questpunkte der Zone, in der du gerade bist. Einmal im Spiel speichern, dann erscheint hier die Karte.", "No map data yet. The addon stores your position and the quest points of your current zone. Save once in game and the map appears here."));
+        dim(ui, t!("Noch keine Karte. Speicher im Spiel einmal, dann siehst du hier die Zone, in der du gerade stehst.", "No map data yet. The addon stores your position and the quest points of your current zone. Save once in game and the map appears here."));
         return;
     }
     let cur = pos.get("map").i() as u32;
@@ -1057,7 +1057,7 @@ fn tab_map(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, tex: Option<&(u32,
     }
     ui.label(RichText::new(t!("Blau: du (Stand der letzten Speicherung) · Gelb: Questziel · Grün „?“: fertig, abgeben", "Blue: you (as of the last save) · Yellow: quest objective · Green \"?\": done, turn in")).color(DIM).small());
     if quests.is_empty() {
-        dim(ui, t!("Für diese Zone hat das Spiel keine Questpunkte geliefert.", "The game reported no quest points for this zone."));
+        dim(ui, t!("Hier hast du keine Questziele.", "The game reported no quest points for this zone."));
     } else {
         egui::Grid::new("mapq").num_columns(3).spacing([10.0, 3.0]).show(ui, |ui| {
             for (i, (qid, x, y)) in quests.iter().enumerate() {
@@ -1085,7 +1085,7 @@ fn tab_quests(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
         tagged(ui, t!("Grau", "Grey"), Color32::from_rgb(150, 150, 150), &tf!("{} Quests sind grau (kaum EP): {}. Abbrechen schafft Platz im Questlog.", "{} quests are grey (hardly any XP): {}. Abandoning them frees up the quest log.", grey.len(), grey.iter().map(|q| q.get("title").text()).collect::<Vec<_>>().join(", ")));
     }
     if qs.len() >= 22 { tagged(ui, t!("Voll", "Full"), RED, &tf!("Questlog sehr voll ({} Quests): graue Quests abbrechen schafft Platz", "Quest log very full ({} quests): abandon grey quests to make room", qs.len())); }
-    if qs.iter().any(|q| q.get("zone").is_nil()) { ui.label(RichText::new(t!("Zonen fehlen noch: nach dem nächsten Speichern im Spiel sind die Quests nach Gebiet sortiert.", "Zones missing: after the next save in game, quests are grouped by zone.")).color(DIM).small()); }
+    if qs.iter().any(|q| q.get("zone").is_nil()) { ui.label(RichText::new(t!("Nach dem nächsten Speichern sind die Quests nach Gebiet sortiert.", "Zones missing: after the next save in game, quests are grouped by zone.")).color(DIM).small()); }
 
     // nach Zone gruppiert, Zone mit den meisten offenen Quests zuerst
     let mut zones: Vec<(String, Vec<&Lv>)> = vec![];
@@ -1117,7 +1117,7 @@ fn tab_quests(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
 fn tab_trainers(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     let trainers = s.db.get("trainers").entries();
     section(ui, t!("Lehrer", "Trainers"));
-    if trainers.is_empty() { dim(ui, t!("Noch keine Lehrerdaten. Im Spiel einmal das Fenster eines Lehrers öffnen.", "No trainer data yet. Open a trainer window in game once.")); }
+    if trainers.is_empty() { dim(ui, t!("Noch kein Lehrer bekannt. Sprich im Spiel einen an.", "No trainer data yet. Open a trainer window in game once.")); }
     for (name, t) in trainers {
         let sv = t.get("services").arr();
         let avail: Vec<&Lv> = sv.iter().filter(|x| x.get("rank").s() == "available").collect();
@@ -1154,7 +1154,7 @@ fn tab_bars(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
 fn sessions_section(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
     let list = s.db.get("sessions").arr();
     section(ui, &tf!("Sitzungen ({})", "Sessions ({})", list.len()));
-    if list.is_empty() { dim(ui, t!("Noch keine Sitzungen. Sie kommen ab dem nächsten Einloggen.", "No sessions yet. They start with your next login.")); return; }
+    if list.is_empty() { dim(ui, t!("Noch keine Sitzungen. Ab dem nächsten Einloggen zählt Grollo mit.", "No sessions yet. They start with your next login.")); return; }
     let gained = |x: &grollo::lua::Lv| s.session_xp(x);
     // auf Maximalstufe zählt Gold statt EP
     let gold_mode = s.at_max();
@@ -1195,7 +1195,7 @@ fn sessions_section(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData) {
 fn tab_history(ui: &mut egui::Ui, s: &grollo::snapdata::SnapData, h: &[serde_json::Value]) {
     sessions_section(ui, s);
     section(ui, t!("Verlauf", "History"));
-    if h.is_empty() { dim(ui, t!("Noch kein Verlauf. Grollo merkt sich ab jetzt bei jedem neuen Stand Stufe und EP.", "No history yet. From now on Grollo records level and XP with every new save.")); return; }
+    if h.is_empty() { dim(ui, t!("Noch kein Verlauf. Der füllt sich beim Spielen.", "No history yet. From now on Grollo records level and XP with every new save.")); return; }
     // kleine Kurve: Stufe + Anteil EP über die Zeit
     let pts: Vec<(f64, f64)> = h.iter().filter_map(|r| Some((r["t"].as_f64()?, r["level"].as_f64()? + r["xp"].as_f64()? / r["xpMax"].as_f64()?.max(1.0)))).collect();
     if pts.len() >= 2 {
@@ -1249,13 +1249,13 @@ fn fmt_time(unix: i64) -> String {
 
 fn tab_barber(ui: &mut egui::Ui, opts: &[crate::Opt], choices: &std::collections::HashMap<u32, u32>) -> Option<(u32, u32)> {
     section(ui, t!("Aussehen (wie beim Barbier)", "Appearance (like at the barber)"));
-    dim(ui, t!("Am einfachsten: im Spiel einmal auf den Barbierstuhl setzen (ohne etwas zu ändern) und speichern. Das Addon merkt sich dein echtes Aussehen, die App übernimmt es. Oder hier von Hand einstellen.", "Easiest: sit in a barber chair in game once (without changing anything) and save. The addon records your real appearance and the app picks it up. Or set it by hand here."));
+    dim(ui, t!("Setz dich im Spiel einmal auf den Barbierstuhl und speicher, dann stimmt das Aussehen. Oder stell es hier selbst ein.", "Easiest: sit in a barber chair in game once (without changing anything) and save. The addon records your real appearance and the app picks it up. Or set it by hand here."));
     let mut change: Option<(u32, u32)> = None;
     let mut show_helm = choices.get(&grollo::character::HIDE_HELM_KEY) != Some(&1);
     if ui.checkbox(&mut show_helm, RichText::new(t!("Helm anzeigen", "Show helmet")).color(TEXT)).changed() {
         change = Some((grollo::character::HIDE_HELM_KEY, if show_helm { 0 } else { 1 }));
     }
-    if opts.is_empty() { dim(ui, t!("Ohne lesbare Spieldaten gibt es keine Barbier-Optionen.", "Without readable game data there are no barber options.")); }
+    if opts.is_empty() { dim(ui, t!("Dafür brauche ich die Spieldaten.", "Without readable game data there are no barber options.")); }
     ui.add_space(4.0);
     egui::Grid::new("barber").num_columns(4).spacing([8.0, 4.0]).show(ui, |ui| {
         for o in opts {

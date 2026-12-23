@@ -189,7 +189,7 @@ fn load_backend() -> Result<Backend, String> {
     let snap_override = std::env::var("GROLLO_SNAPSHOT").ok().map(PathBuf::from);
     let wow = profile::wow_dir();
     if wow.is_none() && snap_override.is_none() {
-        return Err(t!("WoW-Ordner nicht gefunden. Bitte unten eintragen (der Ordner, in dem _forever_ liegt).", "WoW folder not found. Please enter it below (the folder that contains _forever_).").into());
+        return Err(t!("WoW nicht gefunden. Trag unten den Ordner ein, in dem _forever_ liegt.", "WoW folder not found. Please enter it below (the folder that contains _forever_).").into());
     }
     // Spieldaten für die 3D-Figur: fehlen sie oder sind sie nicht lesbar, geht es ohne 3D weiter.
     // Testhilfe GROLLO_CASC_DIR: einzelne Spieldateien aus einem Ordner statt aus der Installation.
@@ -210,10 +210,10 @@ fn load_backend() -> Result<Backend, String> {
     let pick = snap_override
         .or_else(|| profile::config_get("char").and_then(|k| chars.iter().find(|c| c.key() == k)).map(|c| c.file.clone()))
         .or_else(|| chars.first().map(|c| c.file.clone()))
-        .ok_or(t!("Noch keine Addon-Daten gefunden. Addon installieren, im Spiel einloggen und einmal auf den Grollo-Button an der Minimap klicken.", "No addon data found yet. Install the addon, log in and click the Grollo minimap button once."))?;
+        .ok_or(t!("Noch nichts aus dem Spiel da. Addon installieren, einloggen und den Grollo-Button an der Minimap klicken.", "No addon data found yet. Install the addon, log in and click the Grollo minimap button once."))?;
     let key = chars.iter().find(|c| c.file == pick).map(|c| c.key()).unwrap_or_else(|| "test".into());
     profile::set_current(&key);
-    let snap = SnapData::load(&pick).ok_or(t!("Addon-Daten konnten nicht gelesen werden (Datei unvollständig?). Im Spiel noch einmal speichern.", "Addon data could not be read (file incomplete?). Save once more in game."))?;
+    let snap = SnapData::load(&pick).ok_or(t!("Die Daten aus dem Spiel sind kaputt oder nur halb geschrieben. Speicher im Spiel noch mal.", "Addon data could not be read (file incomplete?). Save once more in game."))?;
     let (look, opts) = setup_char(db.as_ref(), &snap)?;
     record_history(&snap);
     info!("Daten geladen in {:.1}s", t.elapsed().as_secs_f32());
