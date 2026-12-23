@@ -26,13 +26,20 @@ fn strip_unc(p: PathBuf) -> PathBuf {
     s.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or_else(|| p.clone())
 }
 
+/// config.txt als Text. Das Setup schreibt sie in der Windows-Zeichentabelle, die App in UTF-8:
+/// Pfade mit Umlauten müssen in beiden Fällen lesbar sein.
+fn config_text() -> Option<String> { Some(decode(std::fs::read(data_dir().join("config.txt")).ok()?)) }
+fn decode(b: Vec<u8>) -> String {
+    String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|&c| c as char).collect())
+}
+
 pub fn config_get(key: &str) -> Option<String> {
-    std::fs::read_to_string(data_dir().join("config.txt")).ok()?.lines()
+    config_text()?.lines()
         .find_map(|l| l.split_once('=').filter(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().to_string()))
 }
 pub fn config_set(key: &str, val: &str) {
     let f = data_dir().join("config.txt");
-    let mut lines: Vec<String> = std::fs::read_to_string(&f).unwrap_or_default().lines().filter(|l| l.split_once('=').map(|(k, _)| k.trim() != key).unwrap_or(true)).map(String::from).collect();
+    let mut lines: Vec<String> = config_text().unwrap_or_default().lines().filter(|l| l.split_once('=').map(|(k, _)| k.trim() != key).unwrap_or(true)).map(String::from).collect();
     lines.push(format!("{key}={val}"));
     let _ = std::fs::write(f, lines.join("\n") + "\n");
 }
@@ -186,6 +193,11 @@ pub fn install_addon(wow: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn config_umlaute() {
+        assert_eq!(decode("wow=D:\\Größe".as_bytes().to_vec()), "wow=D:\\Größe");
+        assert_eq!(decode(b"wow=D:\\Gr\xf6\xdfe".to_vec()), "wow=D:\\Größe", "vom Setup geschrieben");
+    }
     #[test]
     fn versions() {
         assert!(version_newer("0.10.3", "0.10.2"));

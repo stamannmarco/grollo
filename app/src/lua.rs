@@ -28,10 +28,12 @@ impl Lv {
 struct P<'a> { s: &'a [u8], i: usize }
 
 impl<'a> P<'a> {
+    /// aktuelles Zeichen, am Dateiende 0 (WoW schreibt die Datei evtl. gerade noch, dann ist sie abgeschnitten)
+    fn cur(&self) -> u8 { self.s.get(self.i).copied().unwrap_or(0) }
     fn ws(&mut self) {
         loop {
             while self.i < self.s.len() && self.s[self.i].is_ascii_whitespace() { self.i += 1; }
-            if self.s[self.i..].starts_with(b"--") { while self.i < self.s.len() && self.s[self.i] != b'\n' { self.i += 1; } } else { break; }
+            if self.s.get(self.i..).unwrap_or_default().starts_with(b"--") { while self.i < self.s.len() && self.s[self.i] != b'\n' { self.i += 1; } } else { break; }
         }
     }
     fn string(&mut self) -> String {
@@ -55,12 +57,12 @@ impl<'a> P<'a> {
                 self.i += 1;
             } else { out.push(c); self.i += 1; }
         }
-        self.i += 1;
+        self.i = (self.i + 1).min(self.s.len()); // fehlt das schließende Zeichen, am Ende bleiben
         String::from_utf8_lossy(&out).into_owned()
     }
     fn value(&mut self) -> Lv {
         self.ws();
-        let c = self.s[self.i];
+        let c = self.cur();
         if c == b'{' { return Lv::T(self.table()); }
         if c == b'"' || c == b'\'' { return Lv::S(self.string()); }
         let start = self.i;
@@ -75,11 +77,12 @@ impl<'a> P<'a> {
             self.ws();
             if self.i >= self.s.len() { break; }
             if self.s[self.i] == b'}' { self.i += 1; break; }
+            let before = self.i;
             if self.s[self.i] == b'[' {
                 self.i += 1; self.ws();
-                let k = if self.s[self.i] == b'"' || self.s[self.i] == b'\'' { self.string() } else { let v = self.value(); v.text() };
-                self.ws(); if self.s[self.i] == b']' { self.i += 1; }
-                self.ws(); if self.s[self.i] == b'=' { self.i += 1; }
+                let k = if self.cur() == b'"' || self.cur() == b'\'' { self.string() } else { let v = self.value(); v.text() };
+                self.ws(); if self.cur() == b']' { self.i += 1; }
+                self.ws(); if self.cur() == b'=' { self.i += 1; }
                 let v = self.value();
                 // numerische Schlüssel 1..n in den Array-Teil
                 if let Ok(n) = k.parse::<usize>() { if n == t.arr.len() + 1 { t.arr.push(v); self.sep(); continue; } }
@@ -97,6 +100,8 @@ impl<'a> P<'a> {
                 } else { let v = self.value(); t.arr.push(v); }
             }
             self.sep();
+            // unerwartetes Zeichen überspringen, sonst bliebe die Schleife hier hängen
+            if self.i == before { self.i += 1; }
         }
         t
     }
@@ -118,4 +123,28 @@ pub fn parse_file(src: &str) -> BTreeMap<String, Lv> {
         if p.i < b.len() && b[p.i] == b'=' { p.i += 1; let v = p.value(); out.insert(name, v); } else if p.i == start { p.i += 1; }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SRC: &str = "GrolloDB = {\n[\"character\"] = {\n[\"name\"] = \"J\\195\\182rg\",\n[\"level\"] = 42,\n},\n[\"bags\"] = {\n{ [\"id\"] = 1 }, -- [1]\n},\nplain = true,\n}\n";
+
+    #[test]
+    fn liest_vollstaendige_datei() {
+        let db = parse_file(SRC).remove("GrolloDB").unwrap();
+        assert_eq!(db.path("character.name").s(), "Jörg");
+        assert_eq!(db.path("character.level").i(), 42);
+        assert_eq!(db.get("bags").arr().len(), 1);
+        assert!(db.get("plain").b());
+    }
+    /// An jeder Stelle abgeschnitten: kein Absturz, keine Endlosschleife
+    #[test]
+    fn abgeschnittene_datei_stuerzt_nicht_ab() {
+        for n in 0..SRC.len() { if SRC.is_char_boundary(n) { let _ = parse_file(&SRC[..n]); } }
+    }
+    #[test]
+    fn kaputte_zeichen_haengen_nicht() {
+        for src in ["X = { ] }", "X = { ]]] , 1 }", "X = { [", "X = { [\"a\"", "X =", "X = {{{", "= }", "X = { [1] }"] { let _ = parse_file(src); }
+    }
 }

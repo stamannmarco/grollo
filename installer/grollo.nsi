@@ -103,6 +103,8 @@ LangString TxtUnData ${LANG_GERMAN} "Auch deine Grollo-Daten löschen (Einstellu
 LangString TxtUnData ${LANG_ENGLISH} "Also delete your Grollo data (settings, history, talent plans)?"
 LangString TxtUnAddon ${LANG_GERMAN} "Auch das Grollo-Addon aus WoW entfernen?"
 LangString TxtUnAddon ${LANG_ENGLISH} "Also remove the Grollo addon from WoW?"
+LangString TxtRunning ${LANG_GERMAN} "Grollo läuft noch. Bitte das Grollo-Fenster schließen und dann auf Wiederholen klicken."
+LangString TxtRunning ${LANG_ENGLISH} "Grollo is still running. Please close the Grollo window, then click Retry."
 LangString TxtSecMain ${LANG_GERMAN} "Grollo"
 LangString TxtSecMain ${LANG_ENGLISH} "Grollo"
 
@@ -244,9 +246,33 @@ Function WowPageLeave
   ${EndIf}
 FunctionEnd
 
+; ---------------------------------------------------------------- Läuft Grollo noch?
+; Eine laufende exe lässt sich nicht überschreiben. Ohne diese Prüfung bliebe bei "Ignorieren" die alte App liegen.
+!macro WaitClosed UN
+Function ${UN}WaitClosed
+  ${If} ${FileExists} "$INSTDIR\grollo.exe"
+    ${Do}
+      ClearErrors
+      FileOpen $0 "$INSTDIR\grollo.exe" a
+      ${IfNot} ${Errors}
+        FileClose $0
+        ${Break}
+      ${EndIf}
+      ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(TxtRunning)" /SD IDCANCEL IDCANCEL`
+        Abort
+      ${EndIf}
+    ${Loop}
+    ClearErrors
+  ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro WaitClosed ""
+!insertmacro WaitClosed "un."
+
 ; ---------------------------------------------------------------- Installieren
 Section "$(TxtSecMain)" SecMain
   SectionIn RO
+  Call WaitClosed
   SetOutPath "$INSTDIR"
   File "${SRC}\grollo.exe"
   File "${SRC}\LIESMICH.txt"
@@ -314,6 +340,7 @@ SectionEnd
 
 ; ---------------------------------------------------------------- Deinstallieren
 Section "Uninstall"
+  Call un.WaitClosed
   Delete "$INSTDIR\grollo.exe"
   Delete "$INSTDIR\LIESMICH.txt"
   Delete "$INSTDIR\LICENSE.txt"

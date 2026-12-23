@@ -39,6 +39,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app
+      - name: Tests
+        run: cargo test --locked
+        working-directory: app
       - name: Bauen
         run: cargo build --release --locked --bin grollo
         working-directory: app

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.10.6
+
+**App**
+- Behoben: möglicher Absturz oder Hänger, wenn die App die Addon-Daten liest, während WoW sie noch schreibt (abgeschnittene Datei).
+- Behoben: WoW-Ordner mit Umlauten im Pfad, den das Setup eingetragen hat, wurde von der App nicht gelesen.
+
+**Setup**
+- Prüft vor dem Installieren und Deinstallieren, ob Grollo noch läuft, und bittet darum, das Fenster zu schließen. Bisher konnte dabei unbemerkt die alte Version liegen bleiben.
+
+Das Addon ist bis auf die Versionsnummer unverändert.
+
 ## 0.10.5
 
 **Ausrüstungs-Bewertung neu (App und Addon, alle Klassen)**
