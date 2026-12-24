@@ -95,7 +95,17 @@ GetSpellBonusDamage = function() return 42 end
 GetSpellBonusHealing = function() return 10 end
 C_Item = {
   GetItemInfo = function(link) return "Testgegenstand", link, (link:find("1003") and 0 or 2), 30, 25, "Rüstung", "Stoff", 1, "INVTYPE_HEAD", 0, 500, 4, 1 end,
-  GetItemStats = function() return { ITEM_MOD_INTELLECT_SHORT = 7 } end,
+  GetItemStats = function(link) return { ITEM_MOD_INTELLECT_SHORT = link:find("3001") and 20 or link:find("3002") and 3 or 7 } end,
+}
+-- Auktionshaus: 4 Angebote (Index ab 0). 3001 Kopf-Upgrade in zwei Preisen, 3002 Kopf schlechter, 11176 Traumstaub (5 Stück)
+C_Item.GetItemInfoInstant = function(id) if id == 11176 then return id, "", "", "", 1, 7, 12 end return id, "Rüstung", "Stoff", "INVTYPE_HEAD", 1, 4, 1 end
+C_Item.RequestLoadItemDataByID = function(id) LOADED = (LOADED or 0) + 1 end
+AUCTIONS = { { 1, 90000, 3001 }, { 1, 50000, 3001 }, { 1, 100, 3002 }, { 5, 1000, 11176 } }
+C_AuctionHouse = {
+  ReplicateItems = function() REPLICATED = (REPLICATED or 0) + 1 end,
+  GetNumReplicateItems = function() return #AUCTIONS end,
+  GetReplicateItemInfo = function(i) local a = AUCTIONS[i + 1]; return "x", 1, a[1], 2, true, 30, "", 1, 1, a[2], 0, nil, nil, nil, nil, 0, a[3], true end,
+  GetReplicateItemLink = function(i) if (LOADED or 0) == 0 then return nil end return "|Hitem:" .. AUCTIONS[i + 1][3] .. "|h" end,
 }
 C_Container = {
   GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,

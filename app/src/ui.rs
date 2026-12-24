@@ -9,6 +9,7 @@ use grollo::snapdata::{money, rank_num};
 use grollo::{t, tf};
 mod next;
 mod endgame;
+mod gear;
 mod collection;
 use next::{diff_col, tab_next};
 
@@ -45,8 +46,8 @@ const REPO_URL: Option<&str> = option_env!("GROLLO_REPO_URL");
 const DONATE_URL: Option<&str> = option_env!("GROLLO_DONATE_URL");
 
 #[derive(PartialEq, Clone, Copy)]
-pub enum Tab { Uebersicht, Naechstes, Inventar, Talente, Berufe, Zauber, Quests, Karte, Lehrer, Leisten, Verlauf, Aussehen, Endgame, Sammlung }
-const TABS: [(Tab, &str, &str); 14] = [(Tab::Uebersicht, "Übersicht", "Overview"), (Tab::Naechstes, "Als Nächstes", "Next up"), (Tab::Inventar, "Inventar", "Inventory"),
+pub enum Tab { Uebersicht, Naechstes, Ausruestung, Inventar, Talente, Berufe, Zauber, Quests, Karte, Lehrer, Leisten, Verlauf, Aussehen, Endgame, Sammlung }
+const TABS: [(Tab, &str, &str); 15] = [(Tab::Uebersicht, "Übersicht", "Overview"), (Tab::Naechstes, "Als Nächstes", "Next up"), (Tab::Ausruestung, "Ausrüstung", "Gear"), (Tab::Inventar, "Inventar", "Inventory"),
     (Tab::Talente, "Talente", "Talents"), (Tab::Berufe, "Berufe", "Professions"), (Tab::Zauber, "Zauber", "Spells"), (Tab::Quests, "Quests", "Quests"),
     (Tab::Karte, "Karte", "Map"), (Tab::Lehrer, "Lehrer", "Trainers"), (Tab::Leisten, "Leisten", "Action bars"), (Tab::Verlauf, "Verlauf", "History"),
     (Tab::Aussehen, "Aussehen", "Appearance"), (Tab::Endgame, "Endgame", "Endgame"), (Tab::Sammlung, "Sammlung", "Collection")];
@@ -54,7 +55,7 @@ impl Tab {
     /// Tab aus einem Kurznamen (Testhilfe GROLLO_TAB)
     pub fn from_key(k: &str) -> Tab {
         match k {
-            "inventar" => Tab::Inventar, "karte" => Tab::Karte, "talente" => Tab::Talente, "berufe" => Tab::Berufe, "zauber" => Tab::Zauber,
+            "ausruestung" => Tab::Ausruestung, "inventar" => Tab::Inventar, "karte" => Tab::Karte, "talente" => Tab::Talente, "berufe" => Tab::Berufe, "zauber" => Tab::Zauber,
             "quests" => Tab::Quests, "lehrer" => Tab::Lehrer, "leisten" => Tab::Leisten, "verlauf" => Tab::Verlauf, "aussehen" => Tab::Aussehen,
             "naechstes" => Tab::Naechstes, "endgame" => Tab::Endgame, "sammlung" => Tab::Sammlung, _ => Tab::Uebersicht,
         }
@@ -593,6 +594,7 @@ pub fn ui_system(mut contexts: EguiContexts, mut st: ResMut<UiState>, be: Option
             ui.set_width(ui.available_width() - 6.0);
             match st.tab {
                 Tab::Uebersicht => tab_overview(ui, snap),
+                Tab::Ausruestung => gear::tab_gear(ui, snap),
                 Tab::Inventar => tab_inventory(ui, snap, be.tryon.as_ref().map(|t| t.1), &mut tryon_change),
                 Tab::Talente => { let (mut inp, mut msg) = (std::mem::take(&mut st.talent_input), std::mem::take(&mut st.talent_msg)); tab_talents(ui, snap, &mut inp, &mut msg); st.talent_input = inp; st.talent_msg = msg; }
                 Tab::Berufe => tab_professions(ui, snap),

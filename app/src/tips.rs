@@ -111,6 +111,15 @@ fn tips_calc(s: &SnapData) -> Vec<Tip> {
     if let Some(u) = crate::items::upgrades(s).into_iter().find(|u| u.level_ok) {
         out.push(Tip { tag: "UPGRADE".into(), text: tf!("Zieh {} an, ist besser als {} ({} statt {}). Liegt in: {}", "{} beats {}: equip it! ({} instead of {}, located in: {})", u.name, u.vs, u.why_new, if u.why_old.is_empty() { t!("nichts", "nothing").to_string() } else { u.why_old.clone() }, u.where_), src: None, urgent: true });
     }
+    // --- schwächster Platz, für den es etwas Besseres gibt
+    if let Some(g) = crate::gear::db() {
+        let p = crate::gear::plan(s, g);
+        if let Some((r, o)) = p.rows.iter().filter(|r| r.swap).find_map(|r| r.offers.iter().find(|o| o.affordable).or(r.search.first()).map(|o| (r, o))) {
+            let slot = crate::snapdata::slot_name(r.slot);
+            out.push(Tip { tag: "TAUSCHEN".into(), text: if o.price > 0 { tf!("{slot}: Im AH liegt {} für {}, das ist deutlich besser als deins.", "{slot}: {} is on the AH for {}, clearly better than yours.", o.name, money(o.price)) }
+                else { tf!("{slot}: Dein Teil ist zu schwach für Stufe {lvl}. Such im AH nach {}.", "{slot}: your item is weak for level {lvl}. Search the AH for {}.", o.name) }, src: None, urgent: false });
+        }
+    }
     // --- Questlog fast voll
     let nq = s.db.get("quests").arr().len();
     if nq >= 22 { out.push(Tip { tag: "QUESTLOG".into(), text: tf!("{nq} Quests im Log. Wirf die grauen raus.", "Quest log very full ({nq} quests): abandon grey quests (Quests tab)"), src: None, urgent: false }); }

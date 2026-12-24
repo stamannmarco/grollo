@@ -89,6 +89,8 @@ local function itemData(link, count)
   }
 end
 
+ns.ItemData = itemData
+
 function ns.numSlots(bag)
   if C_Container and C_Container.GetContainerNumSlots then return call(C_Container.GetContainerNumSlots, bag) or 0 end
   return call(GetContainerNumSlots, bag) or 0

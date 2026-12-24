@@ -141,6 +141,29 @@ do
   assert(not tipWith(ns.L.mountQuest), "Teufelsross im Journal: Tipp darf nicht kommen")
   db.character.level, db.character.classToken, db.mounts = saved[1], saved[2], saved[3]
 end
+-- Auktionshaus: Knopf, Scan, bester Preis, Materialpreis, Wartezeit, Abbruch beim Schließen
+do
+  AuctionHouseFrame = stubObj("AuctionHouseFrame")
+  fire("AUCTION_HOUSE_SHOW"); runTimers()
+  assert(GrolloAuctionButton and GrolloAuctionButton:IsShown(), "AH-Knopf fehlt")
+  MOCK_TIP = { [2] = { "Kopf", false } }
+  GrolloAuctionButton.scripts.OnClick()
+  assert(REPLICATED == 1, "AH nicht gefragt")
+  timers = {} -- die Wartezeit-Abfrage (60 s) hier nicht auslösen
+  fire("REPLICATE_ITEM_LIST_UPDATE"); runTimers()
+  local ah = GrolloDB.ah
+  assert(ah and ah.auctions == 4, "AH nicht gespeichert")
+  assert(#ah.items == 1 and ah.items[1].id == 3001 and ah.items[1].buyout == 50000, "falscher Fund oder Preis: " .. #ah.items)
+  assert(ah.prices[11176] == 200, "Stückpreis")
+  assert(ns.dirty.ah, "AH nicht als neu markiert")
+  fire("REPLICATE_ITEM_LIST_UPDATE"); assert(GrolloDB.ah == ah, "fremder Scan darf nichts ändern")
+  GrolloAuctionButton.scripts.OnClick(); assert(REPLICATED == 1, "Wartezeit nicht beachtet")
+  NOW = NOW + 1000; GrolloAuctionButton.scripts.OnClick(); assert(REPLICATED == 2)
+  fire("AUCTION_HOUSE_CLOSED"); runTimers()
+  assert(GrolloDB.ah == ah, "abgebrochener Scan darf den alten Stand nicht löschen")
+  NOW = NOW + 1000; GrolloAuctionButton.scripts.OnClick(); assert(REPLICATED == 3, "nach Abbruch kein neuer Scan")
+  fire("AUCTION_HOUSE_CLOSED"); MOCK_TIP = nil
+end
 -- Tooltip füllen
 local tt = stubObj("tt"); local lines = {}
 tt.AddLine = function(_, t) lines[#lines+1] = t end

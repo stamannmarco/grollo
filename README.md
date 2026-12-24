@@ -32,6 +32,7 @@ Grollo besteht aus zwei Teilen:
 | **Hinweise & Tipps** | Leere Plätze, volle Taschen, alte Zauberränge auf den Leisten, neue Zauber beim Lehrer. Eigene Tipps kannst du in `data/tips/*.json` ergänzen. |
 | **Talente** | Link aus dem Talentrechner von Warcraft Tavern einfügen, dann sagt dir Grollo bei jedem Punkt, wohin damit. |
 | **Upgrades** | Findet in Taschen und Bank Sachen, die für deine Klasse und Skillung besser sind als das, was du anhast. Die Gewichtung ist geschätzt und steht in `data/statweights.json`, wenn du sie ändern willst. |
+| **Ausrüstung** | Sagt dir pro Platz, was du bald tauschen solltest, wonach du im AH suchst und welche Verzauberung drauf passt, samt Mats. Im AH klickst du einmal auf „Grollo: AH scannen“, dann siehst du auch, was gerade angeboten wird und was es kostet. Geht für alle Klassen. |
 | **Quests & Karte** | Questlog nach Gebiet und die Karte der Zone mit deinen Zielen. Graue Quests stehen extra. |
 | **Berufe** | Was du als Nächstes herstellst und was du dafür einkaufen musst. |
 | **Als Nächstes** | Talentplan, EP-Booster (Erholung, Essen, Schlafsack), neue Zauber, Dungeon-Planer mit Quests für die Vorbereitung. |

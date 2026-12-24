@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.11.0
+
+**App**
+- Neuer Tab „Ausrüstung“: zeigt pro Platz, was du tauschen solltest, wonach du im AH suchen kannst und welche Verzauberung drauf passt, mit Material. Für alle Klassen und Skillungen. Klick auf einen Namen kopiert ihn fürs AH.
+- Verzauberungen zählen beim Vergleichen jetzt mit.
+
+**Addon**
+- Knopf „Grollo: AH scannen“ am Auktionshaus. Merkt sich Ausrüstung, die für dich besser ist, und Preise für Material. Geht alle 15 Minuten, gekauft wird nichts.
+
 ## 0.10.6
 
 **App**

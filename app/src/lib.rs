@@ -13,3 +13,4 @@ pub mod tips;
 pub mod profile;
 pub mod items;
 pub mod map;
+pub mod gear;

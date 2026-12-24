@@ -51,6 +51,40 @@ fn api_key(k: &str, it: &Lv) -> &'static [&'static str] {
 /// Je Wert zählt der größere der beiden Funde, damit nichts doppelt und nichts verloren geht
 /// (die Schnittstelle kennt nicht jeden Anlege-Effekt, der Tooltip nicht jede Schreibweise).
 pub fn stats(it: &Lv) -> Stats {
+    let mut st = base_stats(it);
+    for (k, v) in enchant_stats(it) { *st.entry(k).or_insert(0.0) += v; }
+    st
+}
+
+/// Text der Verzauberung aus dem Tooltip ("Zaubermacht +4 und Rüstung +24"), leer ohne
+pub fn enchant_text(it: &Lv) -> String {
+    it.get("tooltip").arr().iter().find_map(|l| l.s().strip_prefix("Verzaubert: ").or_else(|| l.s().strip_prefix("Enchanted: "))).unwrap_or("").trim().to_string()
+}
+/// Werte der Verzauberung: "Intelligenz +3", "+10 Ausdauer", auch mehrere mit "und", "and" oder "/"
+pub fn enchant_stats(it: &Lv) -> Stats {
+    let mut st: Stats = HashMap::new();
+    let txt = enchant_text(it);
+    for part in txt.replace(" und ", "/").replace(" and ", "/").replace(", ", "/").split('/') {
+        let p = part.trim();
+        let Some(i) = p.find('+') else { continue };
+        let n: String = p[i + 1..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        let Ok(v) = n.parse::<f64>() else { continue };
+        let name = format!("{}{}", &p[..i], &p[i + 1 + n.len()..]).trim().to_lowercase();
+        let keys: &[&'static str] = match name.as_str() {
+            "stärke" | "strength" => &["str"], "beweglichkeit" | "agility" => &["agi"], "ausdauer" | "stamina" => &["sta"],
+            "intelligenz" | "intellect" => &["int"], "willenskraft" | "spirit" => &["spi"], "rüstung" | "armor" => &["armor"],
+            "zaubermacht" | "spell power" | "heilung" | "zauberschaden" => &["sp", "heal"], "angriffskraft" | "attack power" => &["ap"],
+            "schattenschaden" | "shadow damage" => &["sp_shadow"], "feuerschaden" | "fire damage" => &["sp_fire"], "frostschaden" | "frost damage" => &["sp_frost"],
+            "heilzauber" | "healing spells" => &["heal"], "verteidigung" | "defense" => &["defense"], "alle werte" | "all stats" => &["str", "agi", "sta", "int", "spi"],
+            _ => &[],
+        };
+        for k in keys { *st.entry(k).or_insert(0.0) += v; }
+    }
+    st
+}
+
+/// Werte des Teils ohne Verzauberung
+pub fn base_stats(it: &Lv) -> Stats {
     let mut st: Stats = HashMap::new();
     for (k, v) in it.get("stats").entries() {
         for key in api_key(k, it) { let e = st.entry(key).or_insert(0.0); *e = e.max(v.n()); }
@@ -226,14 +260,12 @@ pub fn can_wear(class: &str, level: i64, it: &Lv) -> bool {
         let sub = match it.get("subtype").s() { "Leather" | "Leder" => 2, "Mail" | "Kette" => 3, "Plate" | "Platte" => 4, _ => 1 };
         return armor_ok(sub, class, level);
     }
-    match cid {
-        4 => armor_ok(sub, class, level),
-        2 => {
-            if it.get("equipLoc").s() == "INVTYPE_WEAPONOFFHAND" && !dual_wield(class, level) { return false; }
-            weapon_ok(sub, class)
-        }
-        _ => true,
-    }
+    if cid == 2 && it.get("equipLoc").s() == "INVTYPE_WEAPONOFFHAND" && !dual_wield(class, level) { return false; }
+    can_wear_ids(class, level, cid, sub)
+}
+/// Dasselbe nur über Klassen-IDs des Gegenstands (für Items aus den Spieldaten)
+pub fn can_wear_ids(class: &str, level: i64, cid: i64, sub: i64) -> bool {
+    match cid { 4 => armor_ok(sub, class, level), 2 => weapon_ok(sub, class), _ => true }
 }
 fn armor_ok(sub: i64, class: &str, level: i64) -> bool {
     match sub {
@@ -388,6 +420,14 @@ mod tests {
         ["stats"] = { ["ITEM_MOD_SPIRIT_SHORT"] = 9, ["ITEM_MOD_STAMINA_SHORT"] = 4, ["RESISTANCE0_NAME"] = 30 },
         ["tooltip"] = { "Rücken", "30 Rüstung", "+4 Ausdauer", "+9 Willenskraft" } }"#;
 
+    #[test]
+    fn verzauberung_zaehlt_mit() {
+        let r = item(r#"{ ["stats"] = { ["ITEM_MOD_INTELLECT_SHORT"] = 17 }, ["tooltip"] = { "+17 Intelligenz", "Verzaubert: Zaubermacht +4 und Rüstung +24" } }"#);
+        assert_eq!((stats(&r).get("sp"), stats(&r).get("armor"), stats(&r).get("int")), (Some(&4.0), Some(&24.0), Some(&17.0)));
+        assert_eq!(base_stats(&r).get("sp"), None);
+        let e = item(r#"{ ["tooltip"] = { "Enchanted: +10 Stamina" } }"#);
+        assert_eq!(stats(&e).get("sta"), Some(&10.0));
+    }
     #[test]
     fn cloak_with_spell_damage_stays() {
         let (c, b) = (item(CLOAK), item(BLANKET));

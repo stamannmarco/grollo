@@ -42,5 +42,6 @@ read_globals = {
   "QuestGetAutoAccept", "CloseQuest", "AcceptQuest", "IsQuestCompletable", "GetQuestMoneyToGet", "CompleteQuest",
   "GetNumQuestChoices", "GetQuestReward", "C_GossipInfo", "GetNumActiveQuests", "GetActiveTitle", "SelectActiveQuest",
   "GetNumAvailableQuests", "SelectAvailableQuest",
+  "C_AuctionHouse", "GetItemInfoInstant",
   "_G",
 }

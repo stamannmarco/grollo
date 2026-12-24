@@ -78,7 +78,7 @@ end
 
 -- Ungespeicherte Änderungen: was hat sich seit dem letzten Schreiben auf die Platte geändert?
 ns.dirty = {}
-local CAT_ORDER = { "level", "gear", "talents", "spells", "quests", "skills", "recipes", "trainer", "look", "pet", "bars", "bank", "bags", "gold", "zone", "runs", "collection" }
+local CAT_ORDER = { "level", "gear", "talents", "spells", "quests", "skills", "recipes", "trainer", "look", "pet", "bars", "bank", "bags", "gold", "zone", "runs", "collection", "ah" }
 function ns.markDirty(cat)
   if not ns.ready or not cat then return end
   if not ns.dirty[cat] then

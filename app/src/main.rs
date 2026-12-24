@@ -205,6 +205,7 @@ fn load_backend() -> Result<Backend, String> {
         None => (None, None, Some(t!("WoW-Ordner unbekannt", "WoW folder unknown").to_string())),
     };
     if let Some(e) = &gfx_error { warn!("{e}"); }
+    if let Some(c) = &casc { if let Err(e) = grollo::gear::init(c, &data.join("dbd")) { warn!("Ausrüstungstipps: {e:#}"); } }
     let chars = wow.as_ref().map(|w| profile::list_chars(w)).unwrap_or_default();
     // gewählter Char: GROLLO_SNAPSHOT, sonst der zuletzt gewählte (config char=…), sonst der zuletzt gespielte
     let pick = snap_override

@@ -190,6 +190,8 @@ local function wearable(it)
   return true
 end
 
+ns.LOC_SLOTS, ns.ItemScore, ns.Wearable = LOC_SLOTS, itemScore, wearable
+
 local seenLinks
 function ns.CheckUpgrades(db)
   local first = seenLinks == nil

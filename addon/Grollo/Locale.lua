@@ -28,7 +28,13 @@ if GetLocale() == "deDE" then
     -- Kategorien für ungespeicherte Änderungen
     cat_level = "Stufe", cat_gear = "Ausrüstung", cat_bags = "Taschen", cat_quests = "Quests", cat_talents = "Talente",
     cat_spells = "Zauber", cat_skills = "Berufe", cat_gold = "Gold", cat_zone = "Position", cat_pet = "Begleiter",
-    cat_bank = "Bank", cat_trainer = "Lehrer", cat_recipes = "Rezepte", cat_look = "Aussehen", cat_bars = "Leisten", cat_collection = "Sammlung", cat_runs = "Dungeon-Läufe",
+    cat_bank = "Bank", cat_trainer = "Lehrer", cat_recipes = "Rezepte", cat_look = "Aussehen", cat_bars = "Leisten", cat_collection = "Sammlung", cat_runs = "Dungeon-Läufe", cat_ah = "AH-Preise",
+    -- Auktionshaus
+    ahButton = "Grollo: AH scannen", ahAsk = "Frage das AH …", ahWork = "Prüfe noch %d …",
+    ahTip = "Sucht im AH Ausrüstung, die für dich besser ist, und merkt sich Preise für Material. Geht alle 15 Minuten. Lass das Fenster so lange offen.",
+    ahDone = "%d Auktionen geprüft, %d könnten was für dich sein. Zum Ansehen in der App den Minimap-Button klicken.",
+    ahWait = "Das AH lässt den nächsten Scan erst in %d Min. zu.", ahEmpty = "Das AH hat nichts geliefert. Hat gerade ein anderes Addon gescannt? Dann später noch mal.",
+    ahClosed = "AH zu früh geschlossen, Scan abgebrochen.", ahNo = "Der AH-Scan geht hier nicht.",
     -- Tipps
     tipsTitle = "Tipps", allDone = "Alles erledigt.",
     talentFree = "%d Talentpunkt(e) frei!", questsDone = "%d Quest(s) fertig zum Abgeben",
@@ -83,7 +89,12 @@ else
     never = "never",
     cat_level = "level", cat_gear = "gear", cat_bags = "bags", cat_quests = "quests", cat_talents = "talents",
     cat_spells = "spells", cat_skills = "professions", cat_gold = "gold", cat_zone = "position", cat_pet = "pet",
-    cat_bank = "bank", cat_trainer = "trainer", cat_recipes = "recipes", cat_look = "appearance", cat_bars = "action bars", cat_collection = "collection", cat_runs = "dungeon runs",
+    cat_bank = "bank", cat_trainer = "trainer", cat_recipes = "recipes", cat_look = "appearance", cat_bars = "action bars", cat_collection = "collection", cat_runs = "dungeon runs", cat_ah = "AH prices",
+    ahButton = "Grollo: scan AH", ahAsk = "Asking the AH …", ahWork = "%d left to check …",
+    ahTip = "Finds gear on the AH that is better for you and remembers material prices. Works every 15 minutes. Keep the window open until it is done.",
+    ahDone = "Checked %d auctions, %d could be worth a look. Click the minimap button to see them in the app.",
+    ahWait = "The AH allows the next scan in %d min.", ahEmpty = "The AH returned nothing. Did another addon just scan? Try again later.",
+    ahClosed = "AH closed too early, scan stopped.", ahNo = "AH scan is not available here.",
     tipsTitle = "Tips", allDone = "All done.",
     talentFree = "%d talent point(s) unspent!", questsDone = "%d quest(s) ready to turn in",
     demon = "%s missing: class quest from level %d at your warlock trainer",
