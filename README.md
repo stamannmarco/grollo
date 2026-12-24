@@ -41,6 +41,11 @@ Grollo besteht aus zwei Teilen:
 | **Endgame** | Raid-IDs, Onyxia-Zugang, Schlüssel, wichtiger Ruf, Gold fürs epische Reittier und deine anderen Chars. |
 | **Deutsch & Englisch** | Die Oberfläche folgt der Sprache deines Spiels und lässt sich im Infofenster (ℹ oben rechts) umschalten. |
 
+<p align="center">
+  <img src="docs/img/screenshot-ausruestung.jpg" alt="Ausrüstung: was tauschen, wonach im AH suchen, welche Verzauberung drauf" width="100%"><br>
+  <sub>Ausrüstung: was tauschen, wonach suchen, was drauf</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%"><img src="docs/img/screenshot-sammlung.jpg" alt="Sammlung: Ruf, Reittiere und Haustiere, Reittier in 3D neben dem Char"></td>
@@ -144,7 +149,7 @@ Code: [MIT-Lizenz](LICENSE). Schriften: Inter und Cinzel unter der SIL Open Font
 - **App (Windows):** 3D character with gear, animations and class effects; a "radio" portrait reads hints aloud as text; tabs for overview, next steps, inventory, talents, professions, spells, quests, map, trainers, action bars, history and appearance.
 - **Addon:** collects the data for the app, shows a small tips window, sells junk, repairs, optional quest auto-accept/turn-in. Minimap button: left-click saves data for the app (reloads the UI, the only way WoW writes addon data to disk), right-click opens settings. `/grollo`.
 
-**Install:** download `Grollo-Setup-x.y.z.exe` from the latest release and run it. It finds your WoW folder (or lets you pick it), installs the app and the addon in one go and downloads nothing. Log in and click the Grollo minimap button once. The addon and the app follow your game language (German or English); the app language can be switched in the info window (ℹ, top right). No other addons or libraries needed. At level 60 the Endgame tab covers raids and lockouts, Onyxia attunement, keys, reputation, the epic mount goal, currencies, Legacy points and all your characters. The Collection tab lists all factions, your mounts and pets (with what is still missing) and shows any mount or pet in 3D next to your character.
+**Install:** download `Grollo-Setup-x.y.z.exe` from the latest release and run it. It finds your WoW folder (or lets you pick it), installs the app and the addon in one go and downloads nothing. Log in and click the Grollo minimap button once. The addon and the app follow your game language (German or English); the app language can be switched in the info window (ℹ, top right). No other addons or libraries needed. At level 60 the Endgame tab covers raids and lockouts, Onyxia attunement, keys, reputation, the epic mount goal, currencies, Legacy points and all your characters. The Gear tab tells you what to replace, what to search for on the AH and which enchant to use, for every class; the addon can scan the AH for real offers. The Collection tab lists all factions, your mounts and pets (with what is still missing) and shows any mount or pet in 3D next to your character.
 
 Grollo only reads game data and never modifies game files. Not affiliated with Blizzard Entertainment. MIT licensed.
 
